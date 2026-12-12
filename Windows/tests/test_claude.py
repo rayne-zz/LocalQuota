@@ -64,3 +64,26 @@ class ClaudeTests(unittest.TestCase):
         self.assertEqual(json.loads(self.cache.read_bytes()), {
             "at":100, "source":"claude", "short":{"pct":79.5, "reset":3600},
             "week":{"pct":100, "reset":7200}})
+
+    def test_missing_reading_clears_previous_result(self):
+        for raw in (b'{}', b'{"rate_limits":{}}', b'invalid'):
+            self.cache.write_text("{}")
+            with patch.object(cs.sys, "stdin") as stdin, patch.object(cs.sys, "stdout", new_callable=io.StringIO):
+                stdin.buffer = io.BytesIO(raw)
+                cs.collect()
+            self.assertFalse(self.cache.exists())
+
+    def test_moved_adapter_preserves_custom_commands(self):
+        for command in ("'D:/Old App/runtime/python.exe' -I -B 'D:/Old App/localquota/claude_status.py'",
+                        "& 'D:/Old App/runtime/python.exe' -I -B 'D:/Old App/localquota/claude_status.py'"):
+            def install(value):
+                self.settings.write_text(json.dumps({"theme":"dark","statusLine":{"type":"command","command":value}}))
+            install(command)
+            cs.configure(True)
+            self.assertEqual(json.loads(self.settings.read_bytes())["statusLine"]["command"], cs.status_line())
+            install(command)
+            cs.configure(False)
+            self.assertEqual(json.loads(self.settings.read_bytes()), {"theme":"dark"})
+            install(command + " --custom")
+            with self.assertRaises(ValueError):
+                cs.configure(False)

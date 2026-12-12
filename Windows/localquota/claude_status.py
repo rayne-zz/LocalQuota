@@ -3,6 +3,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import sys
@@ -70,6 +71,28 @@ def unique_keys(pairs):
     return data
 
 
+def previous_adapter(entry):
+    """Recognize only the complete LocalQuota command, including its two flags."""
+    if not isinstance(entry, dict) or set(entry) != {"type", "command"} or entry["type"] != "command":
+        return False
+    command = entry["command"]
+    if not isinstance(command, str):
+        return False
+    powershell = re.fullmatch(r"& '((?:[^']|'')+)' -I -B '((?:[^']|'')+)'", command)
+    if powershell:
+        python, script = (part.replace("''", "'") for part in powershell.groups())
+    else:
+        try:
+            args = shlex.split(command)
+        except ValueError:
+            return False
+        if len(args) != 4 or args[1:3] != ["-I", "-B"] or shlex.join(args) != command:
+            return False
+        python, script = args[0], args[3]
+    return (bool(re.fullmatch(r"[a-zA-Z]:/.*/python[.]exe", python, re.I))
+            and bool(re.fullmatch(r"[a-zA-Z]:/.*/localquota/claude_status[.]py", script, re.I)))
+
+
 def configure(enable):
     """Invoked only on an explicit setup action, never during install or refresh."""
     folder = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
@@ -84,10 +107,10 @@ def configure(enable):
     if not isinstance(settings, dict):
         raise ValueError("Claude Code 设置格式不符，已保留原文件。")
     expected = {"type": "command", "command": status_line()}
-    if "statusLine" in settings and settings["statusLine"] != expected:
+    if "statusLine" in settings and settings["statusLine"] != expected and not previous_adapter(settings["statusLine"]):
         raise ValueError("已有其他状态栏设置，未做修改。请先在 Claude Code 中处理原有 statusLine。")
     if enable:
-        if "statusLine" not in settings:
+        if settings.get("statusLine") != expected:
             settings["statusLine"] = expected
             write_json(path, settings, previous=raw)
         return "已接入。请重启 Claude Code，收到回复后查看额度。"
@@ -101,7 +124,9 @@ def configure(enable):
 def collect():
     try:
         pair = reading(json.load(sys.stdin.buffer), time.time())
-        if pair:
+        if not pair:
+            cache_path().unlink(missing_ok=True)
+        else:
             write_json(cache_path(), pair)
             labels = []
             for name, title in (("short", "5h"), ("week", "7d")):
@@ -110,7 +135,12 @@ def collect():
             if labels:
                 print("Claude | remaining " + " | ".join(labels))
                 return
-    except (OSError, ValueError, RecursionError):
+    except (ValueError, RecursionError):
+        try:
+            cache_path().unlink(missing_ok=True)
+        except OSError:
+            pass
+    except OSError:
         pass
     print("Claude Code")
 

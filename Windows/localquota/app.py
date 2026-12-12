@@ -91,7 +91,7 @@ def _load_claude(now: float) -> Pair | None:
 
 
 @lru_cache(maxsize=128)
-def _build_tray_icon(kind: str, percentages: tuple[int | None, ...] = ()) -> QIcon:
+def _build_tray_icon(kind: str, percentages: tuple[float | None, ...] = ()) -> QIcon:
     """Windows exposes a small square. Draw the provider and one or two quota bars."""
     icon = QIcon()
     for size in (16, 24, 32, 48):
@@ -110,7 +110,7 @@ def _build_tray_icon(kind: str, percentages: tuple[int | None, ...] = ()) -> QIc
             width = 18 / len(percentages) - 1
             x = 0.5 + i * (width + 1)
             p.fillRect(QRectF(x, 15.3, width, 2.2), QColor(118, 126, 138))
-            if pct is not None:
+            if pct is not None and pct > 0:
                 p.fillRect(QRectF(x, 15.3, max(1, width * pct / 100), 2.2),
                            COLOR_LOW if pct <= 20 else COLOR_MINT)
         p.end()
@@ -334,7 +334,7 @@ class LocalQuotaController(QObject):
                 windows.append(("当前" if kind == "gemini" else "5 小时", pair.short if pair else None))
             if period != "short":
                 windows.append(("每周", pair.week if pair else None))
-            percentages = tuple(round(lim.pct) if lim and lim.valid(self.now) and 0 <= lim.pct <= 100 else None
+            percentages = tuple(lim.pct if lim and lim.valid(self.now) and 0 <= lim.pct <= 100 else None
                                 for _, lim in windows)
             tray.setIcon(_build_tray_icon(kind, percentages))
             lines = [f"LocalQuota · {name}"]
