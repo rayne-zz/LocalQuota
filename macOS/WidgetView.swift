@@ -98,9 +98,11 @@ struct GroupPanel: View {
   var issue: String? = nil
   var syncing = false
   var synced = false
+  var first = false
   var reservesRefreshSpace = false
   var scrollingWidth: CGFloat? = nil
   @State private var nearRefreshButton = false
+  @State private var nearSettingsButton = false
   var retry: (() -> Void)? = nil
   var interval: Int = 10
   private static let clock: DateFormatter = {
@@ -116,8 +118,8 @@ struct GroupPanel: View {
   var status: String {
     if syncing { return "正在同步…" }
     if let issue, pair == nil { return issue }
-    if case .claude = card, pair == nil { return "右键设置 Claude Code" }
-    if isGemini && pair == nil { return name == "Gemini App" ? "右键绑定账号" : "等待浏览器同步" }
+    if case .claude = card, pair == nil { return "设置中接入 Claude Code" }
+    if isGemini && pair == nil { return name == "Gemini App" ? "设置中绑定账号" : "等待浏览器同步" }
     if loading && pair == nil { return "读取中…" }
     guard let pair else { return offline ? "请打开 Antigravity" : "等待 Codex 用量记录" }
     let date = Date(timeIntervalSince1970: pair.at)
@@ -155,7 +157,9 @@ struct GroupPanel: View {
         Text(name).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(
           0.76
         ).help(name)
-      }.frame(maxWidth: 150, maxHeight: 19).padding(.trailing, (reservesRefreshSpace || nearRefreshButton) ? 24 : 0)
+      }.frame(maxWidth: 150, maxHeight: 19)
+        .padding(.leading, first || nearSettingsButton ? 24 : 0)
+        .padding(.trailing, reservesRefreshSpace || nearRefreshButton ? 24 : 0)
       HStack(spacing: 4) {
         Dial(l: pair?.short, title: card.shortTitle, color: color, now: now)
         Dial(l: pair?.week, title: "每周", color: color, now: now)
@@ -173,9 +177,14 @@ struct GroupPanel: View {
         let center = geometry.frame(in: .named("quotaViewport")).midX
         return center > scrollingWidth - 99 && center < scrollingWidth + 15
       } action: { nearRefreshButton = $0 }
+      .onGeometryChange(for: Bool.self) { geometry in
+        guard scrollingWidth != nil else { return false }
+        let center = geometry.frame(in: .named("quotaViewport")).midX
+        return center > -15 && center < 99
+      } action: { nearSettingsButton = $0 }
   }
 }
-private struct RefreshButtonStyle: ButtonStyle {
+private struct WidgetButtonStyle: ButtonStyle {
   @State private var hovered = false
 
   func makeBody(configuration: Configuration) -> some View {
@@ -203,8 +212,9 @@ private struct RefreshGlyph: View {
 
 struct Widget: View {
   @ObservedObject var model: Model
+  let onSettings: () -> Void
   var divider: some View { Rectangle().fill(.white.opacity(0.14)).frame(width: 1, height: 115) }
-  func panel(_ card: WidgetCard, last: Bool, scrolling: Bool) -> some View {
+  func panel(_ card: WidgetCard, first: Bool, last: Bool, scrolling: Bool) -> some View {
     var name = card.title
     var offline = false, loading = false
     var issue: String?
@@ -212,7 +222,7 @@ struct Widget: View {
     switch card {
     case .codex: loading = model.busy
     case .antigravity:
-      if !last { name = "Gemini · Antigravity" }
+      if !first && !last { name = "Gemini · Antigravity" }
       offline = !model.online
       loading = model.busy
     case .gemini:
@@ -228,7 +238,7 @@ struct Widget: View {
       name: name, card: card, pair: card.reading(in: model), now: model.now,
       offline: offline, loading: loading, issue: issue,
       syncing: model.webPending.contains(key), synced: model.webSucceeded.contains(key),
-      reservesRefreshSpace: last, scrollingWidth: scrolling ? model.width : nil,
+      first: first, reservesRefreshSpace: last, scrollingWidth: scrolling ? model.width : nil,
       retry: retry, interval: model.interval)
   }
 
@@ -236,7 +246,7 @@ struct Widget: View {
     HStack(spacing: 8) {
       ForEach(cards) { card in
         if card.id != cards.first?.id { divider }
-        panel(card, last: card.id == cards.last?.id, scrolling: cards.count > 4)
+        panel(card, first: card.id == cards.first?.id, last: card.id == cards.last?.id, scrolling: cards.count > 4)
       }
     }.padding(.horizontal, 12).frame(height: 146)
   }
@@ -261,10 +271,17 @@ struct Widget: View {
         RoundedRectangle(cornerRadius: 21, style: .continuous).strokeBorder(
           .white.opacity(0.17), lineWidth: 1)
       )
+      .overlay(alignment: .topLeading) {
+        Button(action: onSettings) {
+          Image(systemName: "slider.horizontal.3")
+            .font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.95))
+        }.buttonStyle(WidgetButtonStyle()).accessibilityLabel("显示设置")
+          .help("设置显示内容、菜单栏和账号").padding(.leading, 6).padding(.top, 6)
+      }
       .overlay(alignment: .topTrailing) {
         Button(action: { model.manualRefresh() }) {
           RefreshGlyph(turns: model.refreshTurns)
-        }.buttonStyle(RefreshButtonStyle()).accessibilityLabel("立即刷新")
+        }.buttonStyle(WidgetButtonStyle()).accessibilityLabel("立即刷新")
           .help("刷新本机额度和 Gemini 网页额度").padding(.trailing, 6).padding(.top, 6)
       }
       .environment(\.colorScheme, .dark)

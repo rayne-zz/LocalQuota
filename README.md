@@ -25,19 +25,19 @@ Windows 和 macOS 两版均由 [@rayne-zz](https://github.com/rayne-zz) 开发�
 
 ## 只显示需要的额度
 
-右键小组件 → **显示内容**，选择 **只看 Codex**、**只看 Antigravity**、某个 Gemini 账号或 **只看 Claude**，窗口会缩成一列。也可以在 **自由组合** 下逐项勾选。至少保留一列，超过四列时可横向滚动。**恢复默认（收起 Claude）** 会显示 Codex、Antigravity 和已启用的 Gemini 账号。
+<img src="docs/single.png" width="174" alt="macOS 单列显示 Codex，左上角设置，右上角刷新">
 
-桌面和菜单栏或系统托盘分别记住选择。隐藏 Gemini 卡片仍会同步。要暂停该账号，在主菜单取消勾选 **同步 · 账号昵称**。
+- **macOS 1.5.1**　点左上角设置键或右键小组件，进入独立窗口。点击来源右侧的 **只看** 即可切换到单列，打开多个 **桌面** 开关即可恢复多列。**菜单栏** 开关和周期单独设置。
+- **Windows 1.5.0**　右键 → **显示内容**，选择单个来源或自由组合。通过 **系统托盘显示** 设置来源和周期，悬停查看百分比。
 
-- **macOS**　右键 → **菜单栏显示**，勾选一个或多个来源，图标旁可显示短周期、每周或两者的剩余百分比。
-- **Windows**　右键 → **系统托盘显示**，选择来源和周期。图标下方的短条表示剩余额度，悬停查看百分比。
+隐藏卡片仍会同步。要暂停某个 Gemini 账号，请在 Mac 的 **Gemini 账号** 页或 Windows 右键菜单中关闭该账号的同步。
 
 ## 让每张卡片显示读数
 
 - **Codex**　用 ChatGPT 账号登录本机 Codex 并使用一次。小组件从本机会话记录读取额度。
 - **Gemini · Antigravity**　登录并保持 Antigravity 运行。小组件通过本机服务读取额度。
 - **Gemini 网页账号**　右键小组件添加账号，在登录该账号的浏览器中加载安装包内的 `extension` 文件夹。保留一个普通窗口，点 **↻** 刷新。网页显示已用 23% 时，圆环显示剩余 77%。
-- **Claude Code（默认收起）**　右键 → **设置 Claude Code…**，确认接入后重启 Claude Code。账号有订阅额度时，回复后通过[官方状态栏](https://code.claude.com/docs/en/statusline#rate-limit-usage)更新。已有自定义状态栏会保留。接入、断开及测试范围见 [macOS 指南](macOS/README.md#可选的-claude-code-额度) 或 [Windows 指南](Windows/README.md#可选的-claude-code-额度)。
+- **Claude Code（默认收起）**　Mac 在 **通用与接入** 中、Windows 在右键菜单中选择 **设置 Claude Code…**，确认接入后重启 Claude Code。账号有订阅额度时，回复后通过[官方状态栏](https://code.claude.com/docs/en/statusline#rate-limit-usage)更新。已有自定义状态栏会保留。接入、断开及测试范围见 [macOS 指南](macOS/README.md#可选的-claude-code-额度) 或 [Windows 指南](Windows/README.md#可选的-claude-code-额度)。
 
 ## 数据与隐私
 

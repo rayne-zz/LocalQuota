@@ -107,8 +107,8 @@ final class Model: ObservableObject {
   private static let cardsKey = "VisibleWidgetCards"
   private static let menuKey = "MenuBarCards"
   @Published private var selection: Set<String>
-  private(set) var menuIDs: Set<String>
-  private(set) var menuPeriod: MenuPeriod
+  @Published private(set) var menuIDs: Set<String>
+  @Published private(set) var menuPeriod: MenuPeriod
 
   init(preferences: UserDefaults = .standard) {
     self.preferences = preferences
@@ -146,6 +146,12 @@ final class Model: ObservableObject {
     selection = ids
     if ids.isEmpty { preferences.removeObject(forKey: Self.cardsKey) }
     else { preferences.set(ids.sorted(), forKey: Self.cardsKey) }
+  }
+
+  func setCard(_ id: String, shown: Bool, inMenu: Bool) {
+    var ids = inMenu ? menuIDs : Set(visibleCards.map(\.id))
+    if shown { ids.insert(id) } else { ids.remove(id) }
+    if inMenu { showMenuCards(ids) } else { showCards(ids) }
   }
 
   func showMenuCards(_ ids: Set<String>) {

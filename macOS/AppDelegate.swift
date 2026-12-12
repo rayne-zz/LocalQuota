@@ -10,17 +10,21 @@ final class WidgetHost: NSHostingView<Widget> {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class Delegate: NSObject, NSApplicationDelegate {
   let model = Model()
   var win: NSWindow!
   var host: NSHostingView<Widget>!
   var monitor: Any?
+  private var settingsWindow: NSWindow?
+
   var statusItems: [String: NSStatusItem] = [:]
   #if DEBUG
     var snapshots = 0
   #endif
   func applicationDidFinishLaunching(_ note: Notification) {
-    host = WidgetHost(rootView: Widget(model: model))
+    host = WidgetHost(rootView: Widget(model: model, onSettings: { [weak self] in
+      self?.showSettings()
+    }))
     let size = NSSize(width: model.width, height: 146)
     host.frame = NSRect(origin: .zero, size: size)
     win = WidgetWindow(
@@ -48,7 +52,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         self.bringForward()
         return event
       }
-      NSMenu.popUpContextMenu(self.menu(), with: event, for: self.host)
+      DispatchQueue.main.async { [weak self] in self?.showSettings() }
       return nil
     }
     NSWorkspace.shared.notificationCenter.addObserver(
@@ -87,98 +91,65 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       win.setFrameOrigin(NSPoint(x: r.maxX - model.width - 24, y: r.maxY - 212))
     }
   }
-  func menu() -> NSMenu {
-    let m = NSMenu()
-    func item(_ title: String, _ action: Selector) {
-      let it = NSMenuItem(title: title, action: action, keyEquivalent: "")
-      it.target = self
-      m.addItem(it)
+  // A standalone window avoids menus clipped to a 174 × 146 borderless widget.
+  @objc func showSettings() {
+    NSApp.activate(ignoringOtherApps: true)
+    if let window = settingsWindow, window.isVisible {
+      window.makeKeyAndOrderFront(nil)
+      return
     }
-    item("立即刷新", #selector(manual))
-    item(model.top ? "取消置顶" : "窗口置顶", #selector(pin))
-    item("移到右上角", #selector(place))
-    m.addItem(.separator())
-    m.addItem(withTitle: "显示内容", action: nil, keyEquivalent: "").submenu = cardMenu()
-    m.addItem(withTitle: "菜单栏显示", action: nil, keyEquivalent: "").submenu = menuBarOptions()
-    item("登录时启动", #selector(toggleLogin))
-    m.items.last?.state = loginEnabled ? .on : .off
-    let interval = NSMenuItem(title: "网页同步频率", action: nil, keyEquivalent: "")
-    let options = NSMenu()
-    let minutes = model.interval
-    for n in [3, 5, 10, 15, 30, 0] {
-      let it = NSMenuItem(
-        title: n == 0 ? "仅手动" : "每 " + String(n) + " 分钟", action: #selector(setInterval(_:)),
-        keyEquivalent: "")
-      it.tag = n
-      it.target = self
-      it.state = n == minutes ? .on : .off
-      options.addItem(it)
-    }
-    interval.submenu = options
-    m.addItem(interval)
-    m.addItem(.separator())
-    item("设置 Claude Code…", #selector(claudeSetup))
-    item("打开 Antigravity", #selector(openAG))
-    item("打开 Gemini App", #selector(openNative))
-    item("添加或更新 Gemini 账号…", #selector(bindWeb))
-    if !model.accounts.isEmpty {
-      for row in model.accounts {
-        let account = NSMenuItem(
-          title: "同步 · " + row.label + "  (u/" + String(row.slot) + ")",
-          action: #selector(toggleAccount(_:)), keyEquivalent: "")
-        account.state = row.enabled ? .on : .off
-        account.target = self
-        account.representedObject = row.account
-        m.addItem(account)
-      }
-      if !model.active.isEmpty {
-        let refresh = NSMenuItem(title: "仅刷新此账号", action: nil, keyEquivalent: "")
-        let sub = NSMenu()
-        for row in model.active {
-          let it = NSMenuItem(title: row.label, action: #selector(refreshAccount(_:)), keyEquivalent: "")
-          it.representedObject = row.account
-          it.target = self
-          sub.addItem(it)
-        }
-        refresh.submenu = sub
-        m.addItem(refresh)
-      }
-      let remove = NSMenuItem(title: "移除 Gemini 账号", action: nil, keyEquivalent: "")
-      let sub = NSMenu()
-      for row in model.accounts {
-        let it = NSMenuItem(
-          title: row.label, action: #selector(removeAccount(_:)), keyEquivalent: "")
-        it.representedObject = row.account
-        it.target = self
-        sub.addItem(it)
-      }
-      remove.submenu = sub
-      m.addItem(remove)
-    }
-    item("Gemini 网页同步诊断…", #selector(diagnose))
-    item("在访达中显示浏览器扩展", #selector(showExtension))
-    if GeminiPanel.bound {
-      item("停用同步并移除所有账号…", #selector(disconnect))
-    } else {
-      item("导入 Gemini App 用量…", #selector(importPanel))
-      item("从用量面板自动读取（辅助功能）…", #selector(panelAccess))
-    }
-    if !GeminiPanel.bound { item("清除 Gemini App 快照", #selector(clearPanel)) }
-    item("查看 Gemini 网页用量（核对账号）", #selector(openGemini))
-    m.addItem(.separator())
-    item("退出小组件", #selector(stop))
-    return m
+    let screen = win.screen ?? NSScreen.main
+    let area = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1024, height: 768)
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 566, height: min(510, area.height - 48)),
+      styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+    window.title = "LocalQuota 设置"
+    window.isReleasedWhenClosed = false
+    window.contentMinSize = NSSize(width: 512, height: 380)
+    window.level = model.top ? .floating : .normal
+    window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+    let content = NSHostingView(rootView: SettingsView(model: model, delegate: self))
+    content.sizingOptions = []
+    window.contentView = content
+    let point = Self.settingsOrigin(widget: win.frame, size: window.frame.size, in: area)
+    window.setFrameOrigin(point)
+    settingsWindow = window
+    window.makeKeyAndOrderFront(nil)
+    window.orderFrontRegardless()
   }
+
+  static func settingsOrigin(widget: NSRect, size: NSSize, in area: NSRect) -> NSPoint {
+    let margin: CGFloat = 16
+    // Leave space for four cards when expanding a single card at the right edge.
+    let left = widget.maxX - max(widget.width, 675) - size.width - margin
+    let right = widget.maxX + margin
+    var x = area.midX - size.width / 2
+    var y = widget.maxY - size.height
+    if left >= area.minX + margin {
+      x = left
+    } else if widget.minY - size.height - margin >= area.minY {
+      y = widget.minY - size.height - margin
+    } else if right + size.width <= area.maxX - margin {
+      x = right
+    } else if widget.maxY + size.height + margin <= area.maxY {
+      y = widget.maxY + margin
+    }
+    return NSPoint(x: max(area.minX, min(x, area.maxX - size.width)),
+                   y: max(area.minY, min(y, area.maxY - size.height)))
+  }
+
+  func closeSettings() { settingsWindow?.performClose(nil) }
+
   var intervalFile: URL {
     GeminiPanel.file.deletingLastPathComponent().appendingPathComponent("interval")
   }
-  @objc func setInterval(_ sender: NSMenuItem) {
+  func setInterval(_ minutes: Int) {
     do {
       try FileManager.default.createDirectory(
         at: intervalFile.deletingLastPathComponent(), withIntermediateDirectories: true,
         attributes: [.posixPermissions: 0o700])
-      try String(sender.tag).write(to: intervalFile, atomically: true, encoding: .utf8)
-      model.interval = sender.tag
+      try String(minutes).write(to: intervalFile, atomically: true, encoding: .utf8)
+      model.interval = minutes
     } catch { showError("暂时无法保存同步频率") }
   }
   func showError(_ title: String) {
@@ -192,87 +163,20 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       atPath: NSString(string: "~/Library/LaunchAgents/local.mac.LocalQuota.plist")
         .expandingTildeInPath)
   }
-  @objc func toggleLogin() {
-    guard let url = Bundle.main.url(forResource: "login", withExtension: "sh") else { return }
+  func setLogin(_ enable: Bool, completion: @escaping (Bool) -> Void) {
+    guard let url = Bundle.main.url(forResource: "login", withExtension: "sh") else { completion(loginEnabled); return }
     let task = Process()
     task.executableURL = URL(fileURLWithPath: "/bin/bash")
-    task.arguments = [url.path, loginEnabled ? "disable" : "enable"]
+    task.arguments = [url.path, enable ? "enable" : "disable"]
     task.terminationHandler = { [weak self] p in
-      if p.terminationStatus != 0 {
-        DispatchQueue.main.async { self?.showError("无法修改登录启动，请检查应用安装位置。") }
+      DispatchQueue.main.async {
+        completion(self?.loginEnabled ?? false)
+        if p.terminationStatus != 0 { self?.showError("无法修改登录启动，请检查应用安装位置。") }
       }
     }
-    do { try task.run() } catch { showError("无法启动登录项设置脚本") }
-  }
-  private func cardItem(_ card: WidgetCard, _ action: Selector, prefix: String = "") -> NSMenuItem {
-    let item = NSMenuItem(title: prefix + card.title, action: action, keyEquivalent: "")
-    item.target = self
-    item.image = card.image(size: 17)
-    item.representedObject = card.id
-    return item
-  }
-
-  func cardMenu() -> NSMenu {
-    let menu = NSMenu()
-    menu.autoenablesItems = false
-    let visible = Set(model.visibleCards.map(\.id))
-    for card in model.cards {
-      let item = cardItem(card, #selector(onlyCard(_:)), prefix: "只看 ")
-      item.state = visible == [card.id] ? .on : .off
-      menu.addItem(item)
-    }
-    menu.addItem(.separator())
-    menu.addItem(.sectionHeader(title: "自由组合"))
-    for card in model.cards {
-      let item = cardItem(card, #selector(toggleCard(_:)))
-      item.state = visible.contains(card.id) ? .on : .off
-      item.isEnabled = visible != [card.id]
-      menu.addItem(item)
-    }
-    menu.addItem(.separator())
-    menu.addItem(withTitle: "显示全部", action: #selector(showAll), keyEquivalent: "").target = self
-    menu.addItem(withTitle: "恢复默认（收起 Claude）", action: #selector(showDefault), keyEquivalent: "").target = self
-    return menu
-  }
-
-  @objc func onlyCard(_ sender: NSMenuItem) {
-    if let id = sender.representedObject as? String { model.showCards([id]) }
-  }
-  @objc func toggleCard(_ sender: NSMenuItem) {
-    guard let id = sender.representedObject as? String else { return }
-    model.showCards(Set(model.visibleCards.map(\.id)).symmetricDifference([id]))
-  }
-  @objc func showAll() { model.showCards(Set(model.cards.map(\.id))) }
-  @objc func showDefault() { model.showCards(Set(model.cards.map(\.id)).subtracting(["claude"])) }
-
-  func menuBarOptions() -> NSMenu {
-    let menu = NSMenu()
-    menu.addItem(.sectionHeader(title: "显示来源（可多选）"))
-    for card in model.cards {
-      let item = cardItem(card, #selector(toggleMenuCard(_:)))
-      item.state = model.menuIDs.contains(card.id) ? .on : .off
-      menu.addItem(item)
-    }
-    menu.addItem(withTitle: "全部隐藏", action: #selector(hideMenuCards), keyEquivalent: "").target = self
-    menu.addItem(.separator())
-    menu.addItem(.sectionHeader(title: "显示周期"))
-    for period in MenuPeriod.allCases {
-      let item = menu.addItem(withTitle: period.title, action: #selector(selectPeriod(_:)), keyEquivalent: "")
-      item.target = self
-      item.representedObject = period.rawValue
-      item.state = model.menuPeriod == period ? .on : .off
-    }
-    return menu
-  }
-
-  @objc func toggleMenuCard(_ sender: NSMenuItem) {
-    guard let id = sender.representedObject as? String else { return }
-    model.showMenuCards(model.menuIDs.symmetricDifference([id]))
-  }
-  @objc func hideMenuCards() { model.showMenuCards([]) }
-  @objc func selectPeriod(_ sender: NSMenuItem) {
-    if let name = sender.representedObject as? String, let period = MenuPeriod(rawValue: name) {
-      model.setMenuPeriod(period)
+    do { try task.run() } catch {
+      completion(loginEnabled)
+      showError("无法启动登录项设置脚本")
     }
   }
 
@@ -288,7 +192,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.button?.image = card.image(size: 18)
         item.button?.imagePosition = .imageLeading
         item.button?.target = self
-        item.button?.action = #selector(openMenu(_:))
+        item.button?.action = #selector(showSettings)
       }
       guard let button = statusItems[card.id]?.button else { continue }
       let pair = card.reading(in: model)
@@ -317,43 +221,6 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  @objc func openMenu(_ button: NSStatusBarButton) {
-    let m = menu()
-    var summary: [NSMenuItem] = []
-    let now = Date().timeIntervalSince1970
-    func addSummary(_ title: String, _ pair: Pair?, period: String = "5 小时", issue: String? = nil) {
-      let shortText = pair?.short?.summary(now) ?? "—"
-      let weekText = pair?.week?.summary(now) ?? "—"
-      let note = issue.map { " · " + $0 } ?? ""
-      let it = NSMenuItem(
-        title: "\(title)  \(period) \(shortText) · 每周 \(weekText)\(note)", action: nil,
-        keyEquivalent: "")
-      it.isEnabled = false
-      summary.append(it)
-    }
-    addSummary("Codex", model.cx)
-    addSummary("Antigravity", model.ag, issue: model.online ? nil : "离线")
-    if !model.bound, let snapshot = model.standalone {
-      addSummary("Gemini App", snapshot, period: "当前", issue: "快照")
-    }
-    for row in model.active {
-      let delayed = row.pair?.delayed(at: now, interval: model.interval) == true
-      let snapshot = row.pair != nil && row.pair?.source != "web"
-      let note = [model.webIssue(row), snapshot ? "快照" : nil, delayed ? "同步延迟" : nil].compactMap { $0 }
-        .joined(separator: " · ")
-      addSummary("Gemini · " + row.label, row.pair, period: "当前", issue: note.isEmpty ? nil : note)
-    }
-    if model.menuIDs.contains("claude") || model.visibleCards.contains(where: { $0.id == "claude" }) {
-      addSummary("Claude", model.claude, issue: model.claude == nil ? "等待 Claude Code 额度" : nil)
-    }
-    for (index, item) in summary.enumerated() { m.insertItem(item, at: index) }
-    m.insertItem(.separator(), at: summary.count)
-    m.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + 4), in: button)
-  }
-  @objc func manual() { model.manualRefresh() }
-  @objc func refreshAccount(_ sender: NSMenuItem) {
-    if let account = sender.representedObject as? String { model.manualRefresh(account: account) }
-  }
   @objc func refresh() { model.refresh() }
   private func bringForward() {
     NSApp.activate()
@@ -363,7 +230,8 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   @objc func pin() {
     model.top.toggle()
     win.level = model.top ? .floating : .normal
-    win.orderFrontRegardless()
+    settingsWindow?.level = win.level
+    settingsWindow?.orderFront(nil)
   }
   func launch(_ id: String, fallback: String? = nil) {
     if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
@@ -441,14 +309,22 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     model.reloadWeb()
     model.refresh()
   }
-  func changeAccount(_ sender: NSMenuItem, _ action: String) {
-    guard let key = sender.representedObject as? String,
-      let d = try? JSONSerialization.data(withJSONObject: ["account": key])
-    else { return }
-    if bridge(action, d) { reloadAccounts() } else { NSSound.beep() }
+  func toggleAccount(_ row: WebAccount) {
+    changeAccount(row, "--toggle")
   }
-  @objc func toggleAccount(_ sender: NSMenuItem) { changeAccount(sender, "--toggle") }
-  @objc func removeAccount(_ sender: NSMenuItem) { changeAccount(sender, "--remove") }
+  func removeAccount(_ row: WebAccount) {
+    let alert = NSAlert()
+    alert.messageText = "移除 Gemini 账号 “\(row.label)”？"
+    alert.informativeText = "这会删除该账号的本机绑定和额度记录，浏览器中的 Google 登录不受影响。"
+    alert.addButton(withTitle: "取消")
+    alert.addButton(withTitle: "移除")
+    if alert.runModal() == .alertSecondButtonReturn { changeAccount(row, "--remove") }
+  }
+  private func changeAccount(_ row: WebAccount, _ action: String) {
+    guard let data = try? JSONSerialization.data(withJSONObject: ["account": row.account])
+    else { return }
+    if bridge(action, data) { reloadAccounts() } else { showError(bridgeError) }
+  }
   @objc func disconnect() {
     let alert = NSAlert()
     alert.messageText = "移除所有 Gemini 账号及本机额度缓存？"
@@ -544,7 +420,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let a = NSAlert()
     a.messageText = AXIsProcessTrusted() ? "辅助功能已授权" : "允许读取 Gemini 用量面板？"
     a.informativeText =
-      "可选。macOS 的辅助功能权限允许访问其他应用的界面。此版本仅读取 Gemini 中已打开、刚更新的中文「用量限额」窗口。打开该面板后右键刷新小组件即可。也可以不授权，改用手动导入。"
+      "可选。macOS 的辅助功能权限允许访问其他应用的界面。此版本仅读取 Gemini 中已打开、刚更新的中文「用量限额」窗口。打开该面板后点小组件右上角的刷新按钮即可。也可以不授权，改用手动导入。"
     a.addButton(withTitle: AXIsProcessTrusted() ? "立即刷新" : "打开系统设置")
     a.addButton(withTitle: "取消")
     NSApp.activate(ignoringOtherApps: true)
