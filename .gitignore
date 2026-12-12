@@ -20,3 +20,4 @@ Windows/refresh.request
 Windows/refresh.ack
 Windows/usage-*.issue
 Windows/*.lock
+!docs/windows-settings.png

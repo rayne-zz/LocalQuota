@@ -57,9 +57,9 @@ jobs:
                   if not (info.external_attr >> 16) & 0o100 or b'\r\n' in archive.read(info):
                       raise SystemExit('Invalid executable: ' + name)
           PYTHON
-      - name: Publish v1.5.3
+      - name: Publish v1.5.4
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh release create v1.5.3 LocalQuota-Windows-x64.zip LocalQuota-macOS.zip --target "$GITHUB_SHA" --title 'LocalQuota 1.5.3 · Windows 独立设置窗口' --notes 'Windows 新增左上角设置按钮。右键小组件可打开显示内容、Gemini 账号、通用与接入三个页面。支持独立切换桌面和托盘来源、单列显示与逐账号刷新。解压后双击「启动 LocalQuota.vbs」。macOS 沿用 1.5.1。'
+          gh release create v1.5.4 LocalQuota-Windows-x64.zip LocalQuota-macOS.zip --target "$GITHUB_SHA" --title 'LocalQuota 1.5.4 · Windows 设置界面更新' --notes '新版 Windows 设置窗口将当前和每周额度并排显示，低额度用红色标记。可独立切换桌面与托盘显示，或点「只看」切换到单列。下载 Windows x64 便携包，完整解压后双击「启动 LocalQuota.vbs」。macOS 沿用 1.5.1。'
