@@ -33,6 +33,7 @@ from localquota.dialogs import (
 )
 from localquota.models import Pair, WebAccount, card_titles, reconcile_cards, visible_cards
 from localquota.paths import extension_dir
+from localquota.settings_window import SettingsWindow
 from localquota.widget_view import COLOR_LOW, COLOR_MINT, GroupIconWidget, LocalQuotaWindow
 
 DARK_MENU_STYLE = """
@@ -177,7 +178,9 @@ class LocalQuotaController(QObject):
         self.win = LocalQuotaWindow()
         self.win.bring_forward_requested.connect(self._bring_forward)
         self.win.refresh_requested.connect(self.manual_refresh)
-        self.win.context_menu_requested.connect(self._show_context_menu)
+        self.preferences = None
+        self.win.context_menu_requested.connect(self._show_settings)
+        self.win.settings_requested.connect(self._show_settings)
         self.win.position_changed.connect(self._on_position_changed)
         self._apply_window_flags(initial=True)
         self._render()
@@ -301,6 +304,8 @@ class LocalQuotaController(QObject):
             statuses={row.account: self._account_status(row) for row in self.accounts},
         )
         self._update_tray(cards, tray)
+        if self.preferences and self.preferences.isVisible():
+            self.preferences.update_timer.start(50)
 
     def _account_status(self, row: WebAccount) -> str | None:
         updated = max(row.issue_at, row.pair.at if row.pair else 0)
@@ -586,6 +591,7 @@ class LocalQuotaController(QObject):
                 _add_summary("Claude", self.claude)
             menu.addSeparator()
 
+        menu.addAction("设置…").triggered.connect(self._show_settings)
         act_refresh = menu.addAction("立即刷新")
         act_refresh.triggered.connect(self.manual_refresh)
 
@@ -663,6 +669,14 @@ class LocalQuotaController(QObject):
         act_quit = menu.addAction("退出小组件")
         act_quit.triggered.connect(self._quit)
         return menu
+
+    def _show_settings(self):
+        if self.preferences is None:
+            self.preferences = SettingsWindow(self, PERIODS)
+        self.preferences.sync()
+        self.preferences.showNormal()
+        self.preferences.raise_()
+        self.preferences.activateWindow()
 
     def _show_context_menu(self, global_pos: QPoint, include_summary: bool = False) -> None:
         menu = self._build_menu(include_summary=include_summary)
@@ -822,6 +836,14 @@ class LocalQuotaController(QObject):
             self._show_error("切换账号状态失败。")
 
     def _remove_account(self, key: str) -> None:
+        row = next((r for r in self.accounts if r.account == key), None)
+        if not row:
+            return
+        choice = QMessageBox.question(self.preferences or self.win, "移除 Gemini 账号",
+            f"移除 u/{row.slot} 的本机绑定和额度缓存？浏览器登录状态会保留。",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if choice != QMessageBox.Yes:
+            return
         try:
             bridge_win.change("--remove", key)
             self._reload_accounts()

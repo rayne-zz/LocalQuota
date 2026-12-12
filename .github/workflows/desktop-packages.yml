@@ -57,9 +57,9 @@ jobs:
                   if not (info.external_attr >> 16) & 0o100 or b'\r\n' in archive.read(info):
                       raise SystemExit('Invalid executable: ' + name)
           PYTHON
-      - name: Publish v1.5.2
+      - name: Publish v1.5.3
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh release create v1.5.2 LocalQuota-Windows-x64.zip LocalQuota-macOS.zip --target "$GITHUB_SHA" --title 'LocalQuota 1.5.2 · Windows 额度与托盘修复' --notes 'Windows：Claude Code 未提供额度时清除旧读数，移动目录后可重新接入或断开标准状态栏命令。托盘在零额度时清空进度条，低额度颜色与桌面统一。下载 Windows x64 便携包并完整解压，双击「启动 LocalQuota.vbs」。macOS 沿用 1.5.1。'
+          gh release create v1.5.3 LocalQuota-Windows-x64.zip LocalQuota-macOS.zip --target "$GITHUB_SHA" --title 'LocalQuota 1.5.3 · Windows 独立设置窗口' --notes 'Windows 新增左上角设置按钮。右键小组件可打开显示内容、Gemini 账号、通用与接入三个页面。支持独立切换桌面和托盘来源、单列显示与逐账号刷新。解压后双击「启动 LocalQuota.vbs」。macOS 沿用 1.5.1。'

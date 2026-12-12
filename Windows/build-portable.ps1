@@ -7,7 +7,7 @@ $files = @(
     'localquota/__init__.py', 'localquota/app.py', 'localquota/bridge_win.py', 'localquota/claude_status.py',
     'localquota/dialogs.py', 'localquota/gemini_store.py', 'localquota/models.py',
     'localquota/paths.py', 'localquota/startup_win.py', 'localquota/usage_win.py',
-    'localquota/widget_view.py', 'extension/manifest.json', 'extension/worker.js', 'extension/usage.js'
+    'localquota/settings_window.py', 'localquota/widget_view.py', 'extension/manifest.json', 'extension/worker.js', 'extension/usage.js'
 )
 foreach ($file in $files) {
     $target = Join-Path $package.FullName $file

@@ -29,6 +29,7 @@ from PyQt5.QtGui import (
 from PyQt5.QtWidgets import (
     QApplication,
     QFileIconProvider,
+    QPushButton,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -327,6 +328,7 @@ class GroupPanelWidget(QWidget):
         loading: bool = False,
         issue: str | None = None,
         interval: int = 10,
+        first: bool = False,
         last: bool = False,
     ) -> None:
         self._icon._kind = kind
@@ -334,8 +336,8 @@ class GroupPanelWidget(QWidget):
 
         # Reserve space for the floating refresh button on the rightmost card.
         header_layout = self._header_wrap.layout()
-        header_layout.setContentsMargins(2, 0, 26 if last else 2, 0)
-        max_title_px = 96 if last else 120
+        header_layout.setContentsMargins(24 if first else 2, 0, 26 if last else 2, 0)
+        max_title_px = 120 - 22 * first - 24 * last
         chosen_font = _make_font(12.5, QFont.DemiBold)
         for px in (12.5, 12.0, 11.5, 11.0):
             cand = _make_font(px, QFont.DemiBold)
@@ -539,6 +541,7 @@ class LocalQuotaWindow(QWidget):
 
     bring_forward_requested = pyqtSignal()
     refresh_requested = pyqtSignal()
+    settings_requested = pyqtSignal()
     context_menu_requested = pyqtSignal(QPoint)
     position_changed = pyqtSignal(int, int)
 
@@ -567,6 +570,14 @@ class LocalQuotaWindow(QWidget):
         self._scroll.setWidget(self._container)
 
         # Floating top-right refresh button
+        self._gear = QPushButton("⚙", self)
+        self._gear.setFixedSize(26, 26)
+        self._gear.move(6, 6)
+        self._gear.setAccessibleName("设置")
+        self._gear.setToolTip("设置")
+        self._gear.setCursor(Qt.PointingHandCursor)
+        self._gear.setStyleSheet("QPushButton {font: 16px 'Segoe UI Symbol'; color:white; background:rgba(255,255,255,28); border-radius:13px;} QPushButton:hover {background:rgba(255,255,255,65);}")
+        self._gear.clicked.connect(self.settings_requested.emit)
         self._refresh_btn = RefreshButton(self)
         self._refresh_btn.clicked.connect(self.bring_forward_requested.emit)
         self._refresh_btn.clicked.connect(self.refresh_requested.emit)
@@ -650,7 +661,7 @@ class LocalQuotaWindow(QWidget):
                 pair=row.pair if row else values[key], now=now,
                 offline=key == "antigravity" and not online,
                 loading=busy and key in ("codex", "antigravity"),
-                issue=issue, interval=interval, last=last,
+                issue=issue, interval=interval, first=index == 0, last=last,
             )
 
         self._container.setFixedSize(self.target_width(len(keys)), self.HEIGHT)
@@ -689,6 +700,7 @@ class LocalQuotaWindow(QWidget):
 
     def _update_overlay_positions(self) -> None:
         self._refresh_btn.move(self.width() - self._refresh_btn.width() - 6, 6)
+        self._gear.raise_()
         self._refresh_btn.raise_()
         if self._toast.isVisible():
             self._toast.move(
