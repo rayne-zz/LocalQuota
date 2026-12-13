@@ -127,6 +127,7 @@ struct GroupPanel: View {
     if let issue {
       return issue + " · " + (pair.source == "web" ? "" : "快照 ") + df.string(from: date)
     }
+    if pair.source == "cli" { return "实时查询 " + df.string(from: date) }
     if isGemini {
       let late = pair.delayed(at: now, interval: interval)
       return (pair.source == "web" ? (late ? "同步延迟 " : synced ? "✓ 网页同步 " : "网页同步 ") : "快照 ") + df.string(from: date)
@@ -285,5 +286,7 @@ struct Widget: View {
           .help("刷新本机额度和 Gemini 网页额度").padding(.trailing, 6).padding(.top, 6)
       }
       .environment(\.colorScheme, .dark)
+      .scaleEffect(model.scale)
+      .frame(width: model.widgetSize.width, height: model.widgetSize.height)
   }
 }

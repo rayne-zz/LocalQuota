@@ -17,9 +17,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git fetch --depth=1 origin refs/tags/v1.5.0
+          git fetch --depth=1 origin refs/tags/v1.5.4
           if git diff --quiet FETCH_HEAD HEAD -- Windows; then
-            gh release download v1.5.0 -p LocalQuota-Windows-x64.zip
+            gh release download v1.5.4 -p LocalQuota-Windows-x64.zip
             echo "reuse=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-python@v5
@@ -57,9 +57,9 @@ jobs:
                   if not (info.external_attr >> 16) & 0o100 or b'\r\n' in archive.read(info):
                       raise SystemExit('Invalid executable: ' + name)
           PYTHON
-      - name: Publish v1.5.4
+      - name: Publish v1.6.0
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh release create v1.5.4 LocalQuota-Windows-x64.zip LocalQuota-macOS.zip --target "$GITHUB_SHA" --title 'LocalQuota 1.5.4 · Windows 设置界面更新' --notes '新版 Windows 设置窗口将当前和每周额度并排显示，低额度用红色标记。可独立切换桌面与托盘显示，或点「只看」切换到单列。下载 Windows x64 便携包，完整解压后双击「启动 LocalQuota.vbs」。macOS 沿用 1.5.1。'
+          gh release create v1.6.0 LocalQuota-Windows-x64.zip LocalQuota-macOS.zip --target "$GITHUB_SHA" --title 'LocalQuota 1.6.0 · Mac 小组件缩放与 Codex 实时查询' --notes 'macOS 在「显示内容」中可按 75%–150% 等比例缩放小组件，单列和多列均可使用。移到右上角时距可用区域上边和右边各 8 点。点刷新通过已登录的 Codex CLI 查询额度，失败时沿用本地记录。Mac 解压后双击「安装.command」。Windows 沿用 1.5.4，完整解压后双击「启动 LocalQuota.vbs」。'

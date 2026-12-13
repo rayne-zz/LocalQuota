@@ -31,7 +31,7 @@ A lightweight, local-first macOS desktop widget for Codex, Antigravity, multi-ac
 
 | 显示项 | 如何开始使用 | 数据更新方式 |
 | :--- | :--- | :--- |
-| **Codex** | 在本机用 ChatGPT 账号登录 Codex 并使用一次 | 每分钟读取本地会话日志中的最新额度记录（支持标准 5 小时与一周窗口） |
+| **Codex** | 在本机用 ChatGPT 账号登录 Codex 并使用一次 | 每分钟读本地日志，每 5 分钟检查是否需补查。点刷新直接通过 Codex CLI 查询 5 小时与每周额度 |
 | **Gemini · Antigravity** | 安装、登录并保持 Antigravity 运行 | 每分钟向本机回环服务查询。关闭后在小组件本次运行期间保留上次读数并标注离线 |
 | **独立 Gemini 账号** | 在同一浏览器用户配置中登录 Google 账号并绑定（[见下文](#配置-gemini-多账号)） | 实验性扩展按设定频率（默认每 10 分钟）访问官方用量页。需保留至少一个普通窗口（可最小化），无需打开 Gemini App |
 | **Claude Code（可选）** | [主动接入状态栏](#可选的-claude-code-额度)，需要账号提供订阅额度 | Claude Code 收到回复并提供额度后更新。仅显示可用的周期 |
@@ -74,6 +74,7 @@ A lightweight, local-first macOS desktop widget for Codex, Antigravity, multi-ac
 
 点击左上角的设置按钮、右键小组件或点击菜单栏额度，都能打开独立的设置窗口。单列时也可以直接切换来源，无需在小窗里滚动菜单。
 
+- **小组件大小（1.6.0）**　在「显示内容」拖动滑块，按 5% 步长调整到 75%–150%，单列、多列均等比例缩放并记住选择。点「还原大小」回到 100%。点「移到右上角」后，距当前屏幕可用区域顶部和右侧各 8 点。
 - **显示内容**　每行右侧的 **只看** 可以直接切换到该来源。打开多个 **桌面** 开关可恢复多列，至少保留一列。**恢复默认** 会收起 Claude，保留 Codex、Antigravity 和启用中的 Gemini 账号。
 - **菜单栏**　独立勾选来源，选择短周期、每周或同时显示。⚠︎ 表示快照、离线或同步异常，悬停查看详情。
 - **Gemini 账号**　可分别设置同步、刷新或移除。隐藏卡片不会停止同步。
@@ -141,7 +142,7 @@ A lightweight, local-first macOS desktop widget for Codex, Antigravity, multi-ac
 | 显示 **「请重新登录」** | 浏览器中的 Google 登录态已失效或跳转到登录页，打开官方用量页重新登录后再试 |
 | 显示 **「请核对账号」** 或 **「未识别账号」** | 检查用量页右上角头像邮箱与绑定序号是否一致。无法确认身份时不会覆盖旧数据 |
 | 显示 **「网页超时」**、**「未识别用量」** 或 **「同步延迟」** | 手动打开官方用量页确认「当前用量」和「每周限额」均正常加载。网络代理波动或页面改版可能影响读取 |
-| **Codex** 数值未变化 | 确认本机 Codex 最近有新的会话用量记录（其他设备产生的消耗可能要等本机产生新记录后才反映出来） |
+| **Codex** 数值未变化 | 检查 Codex 登录与网络后点 ↻。显示「实时查询」表示查询成功，「记录于」表示本地记录。已过重置时间的旧值显示「待更新」 |
 | **Antigravity** 显示离线 | 启动并登录 Antigravity 桌面端（仅支持提供本机配额服务的版本） |
 | 桌面找不到小组件 | 按 `⌘ 空格` 重新打开 LocalQuota，找到后右键进入 **显示内容** 并打开任一来源的菜单栏开关，下次可直接从菜单栏置顶或移到右上角 |
 
@@ -151,7 +152,7 @@ A lightweight, local-first macOS desktop widget for Codex, Antigravity, multi-ac
 
 - **本地存储**　账号绑定、额度缓存和同步频率保存在 `~/Library/Application Support/LocalQuota/`。窗口位置和菜单栏偏好由 macOS 管理。启用登录启动后，脚本会在 `~/Library/LaunchAgents/` 写入启动项。LocalQuota 没有云端收集服务，不主动写入 iCloud。
 - **各数据源的读取范围**
-  - **Codex**　仅从本机会话日志末尾筛选 `token_count` 额度事件，不读取登录令牌。
+  - **Codex**　从本机会话日志末尾筛选 `token_count`。手动刷新、记录缺失或过期时可调用已登录的 Codex CLI，通过其 `account/rateLimits/read` 联网查询。LocalQuota 不直接读取登录令牌，不发起模型对话。
   - **Antigravity**　仅向经过进程路径与 `127.0.0.1` 监听端口双重核对的本机回环地址请求配额，禁用代理（`--noproxy '*'`）。
   - **独立 Gemini**　扩展仅申请 `https://gemini.google.com/*`、定时器、会话存储与本机消息权限，**不申请 Cookie 或浏览历史权限**。邮箱在网页内转换为 SHA-256 摘要，用于和本机绑定比对。摘要不等于匿名化。昵称会显示在桌面和菜单栏，请避免填写真实邮箱。绑定时，程序也会在选定浏览器的 NativeMessagingHosts 目录注册本机连接器。
 - **连接器隔离**　Native Messaging 连接器仅放行本扩展的固定 ID，且不会在未启用网页同步时保持后台常驻。网页同步不需要 macOS 辅助功能权限。

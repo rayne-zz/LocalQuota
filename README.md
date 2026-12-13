@@ -31,14 +31,14 @@ Windows 和 macOS 两版均由 [@rayne-zz](https://github.com/rayne-zz) 开发�
 
 <img src="docs/single.png" width="174" alt="macOS 单列显示 Codex，左上角设置，右上角刷新">
 
-- **macOS 1.5.1**　点左上角设置键或右键小组件，进入独立窗口。点击来源右侧的 **只看** 即可切换到单列，打开多个 **桌面** 开关即可恢复多列。**菜单栏** 开关和周期单独设置。
+- **macOS 1.6.0**　点左上角设置键或右键小组件，进入独立窗口。「显示内容」里的「小组件大小」可调到 75%–150%，文字、圆环和按钮一起缩放。「移到右上角」会贴近菜单栏下方。点击来源右侧的 **只看** 即可切换到单列，打开多个 **桌面** 开关即可恢复多列。**菜单栏** 开关和周期单独设置。
 - **Windows 1.5.4**　点击左上角齿轮或右键打开设置。在「显示内容」中分别选择桌面和托盘来源，点击「只看」切换到单列。在「Gemini 账号」中逐个刷新、停用或移除账号。
 
 隐藏卡片仍会同步。要暂停某个 Gemini 账号，请在设置的 **Gemini 账号** 页中关闭该账号的同步。
 
 ## 让每张卡片显示读数
 
-- **Codex**　用 ChatGPT 账号登录本机 Codex 并使用一次。小组件从本机会话记录读取额度。
+- **Codex**　用 ChatGPT 账号登录本机 Codex 并使用一次。小组件从本机会话记录读取额度。Mac 手动刷新或记录过期时还会通过本机 Codex CLI 联网查询，失败时保留最近记录。
 - **Gemini · Antigravity**　登录并保持 Antigravity 运行。小组件通过本机服务读取额度。
 - **Gemini 网页账号**　右键小组件添加账号，在登录该账号的浏览器中加载安装包内的 `extension` 文件夹。保留一个普通窗口，点 **↻** 刷新。网页显示已用 23% 时，圆环显示剩余 77%。
 - **Claude Code（默认收起）**　Mac 在 **通用与接入** 中、Windows 在右键菜单中选择 **设置 Claude Code…**，确认接入后重启 Claude Code。账号有订阅额度时，回复后通过[官方状态栏](https://code.claude.com/docs/en/statusline#rate-limit-usage)更新。已有自定义状态栏会保留。接入、断开及测试范围见 [macOS 指南](macOS/README.md#可选的-claude-code-额度) 或 [Windows 指南](Windows/README.md#可选的-claude-code-额度)。

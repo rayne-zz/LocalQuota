@@ -25,7 +25,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
     host = WidgetHost(rootView: Widget(model: model, onSettings: { [weak self] in
       self?.showSettings()
     }))
-    let size = NSSize(width: model.width, height: 146)
+    host.sizingOptions = []
+    let size = model.widgetSize
     host.frame = NSRect(origin: .zero, size: size)
     win = WidgetWindow(
       contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
@@ -43,7 +44,12 @@ final class Delegate: NSObject, NSApplicationDelegate {
       place()
     }
     win.setFrameAutosaveName("LocalQuotaCompact")
-    resize()
+    if !UserDefaults.standard.bool(forKey: "CornerMigration160") {
+      if let area = win.screen?.visibleFrame, area.maxX - win.frame.maxX == 24,
+         area.maxY - win.frame.maxY == 66 { place() }
+      UserDefaults.standard.set(true, forKey: "CornerMigration160")
+    }
+    screen()
     win.orderFrontRegardless()
     monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) {
       [weak self] event in
@@ -71,25 +77,28 @@ final class Delegate: NSObject, NSApplicationDelegate {
     model.start()
   }
   func resize() {
-    var r = win.frame
-    guard r.width != model.width else { return }
-    let oldRight = r.maxX
-    let screenFrame = win.screen?.visibleFrame
-    r.origin.x = oldRight - model.width
-    if let area = screenFrame {
-      r.origin.x = max(area.minX, min(r.origin.x, area.maxX - model.width))
-    }
-    r.size.width = model.width
-    win.setFrame(r, display: true)
-    screen()
+    guard let area = (win.screen ?? NSScreen.main)?.visibleFrame else { return }
+    let available = max(1, area.width - 16)
+    if model.availableWidth != available { model.availableWidth = available }
+    let size = model.widgetSize
+    let old = win.frame
+    guard old.size != size else { return }
+    let x = max(area.minX, min(old.maxX, area.maxX) - size.width)
+    let y = max(area.minY, min(old.maxY, area.maxY) - size.height)
+    win.setFrame(NSRect(origin: NSPoint(x: x, y: y), size: size), display: true)
   }
   @objc func screen() {
+    resize()
     if !NSScreen.screens.contains(where: { $0.visibleFrame.contains(win.frame) }) { place() }
   }
   @objc func place() {
-    if let r = NSScreen.main?.visibleFrame {
-      win.setFrameOrigin(NSPoint(x: r.maxX - model.width - 24, y: r.maxY - 212))
-    }
+    guard let area = (win.screen ?? NSScreen.main)?.visibleFrame else { return }
+    let available = max(1, area.width - 16)
+    if model.availableWidth != available { model.availableWidth = available }
+    let size = model.widgetSize
+    let point = NSPoint(x: area.maxX - size.width - 8, y: area.maxY - size.height - 8)
+    win.setFrame(NSRect(origin: point, size: size), display: true)
+    win.saveFrame(usingName: "LocalQuotaCompact")
   }
   // A standalone window avoids menus clipped to a 174 × 146 borderless widget.
   @objc func showSettings() {
@@ -101,11 +110,11 @@ final class Delegate: NSObject, NSApplicationDelegate {
     let screen = win.screen ?? NSScreen.main
     let area = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1024, height: 768)
     let window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 566, height: min(510, area.height - 48)),
+      contentRect: NSRect(x: 0, y: 0, width: 566, height: min(556, area.height - 48)),
       styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
     window.title = "LocalQuota 设置"
     window.isReleasedWhenClosed = false
-    window.contentMinSize = NSSize(width: 512, height: 380)
+    window.contentMinSize = NSSize(width: 512, height: 452)
     window.level = model.top ? .floating : .normal
     window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
     let content = NSHostingView(rootView: SettingsView(model: model, delegate: self))

@@ -110,8 +110,21 @@ final class Model: ObservableObject {
   @Published private(set) var menuIDs: Set<String>
   @Published private(set) var menuPeriod: MenuPeriod
 
+  @Published private(set) var zoom: CGFloat = 1
+  @Published var availableWidth: CGFloat = .infinity
+  var scale: CGFloat { min(zoom, availableWidth / width) }
+  var widgetSize: CGSize { CGSize(width: ceil(width * scale), height: ceil(146 * scale)) }
+  func setZoom(_ value: CGFloat) {
+    zoom = min(1.5, max(0.75, value))
+    preferences.set(Double(zoom), forKey: "WidgetZoom")
+    updated?()
+  }
+
   init(preferences: UserDefaults = .standard) {
     self.preferences = preferences
+    if let saved = preferences.object(forKey: "WidgetZoom") as? Double {
+      zoom = min(1.5, max(0.75, saved))
+    }
     selection = Set(preferences.stringArray(forKey: Self.cardsKey) ?? [])
     let legacy = preferences.bool(forKey: "ShowInMenuBar") ? ["codex"] : []
     menuIDs = Set(preferences.stringArray(forKey: Self.menuKey) ?? legacy)
@@ -403,6 +416,7 @@ final class Model: ObservableObject {
     timer?.tolerance = 4
   }
   private var generation = 0
+  private var nextCodexCheck: Double = 0
   func refresh(manual: Bool = false) {
     guard let url = Bundle.main.url(forResource: "usage", withExtension: "py") else { return }
     if busy {
@@ -431,15 +445,20 @@ final class Model: ObservableObject {
       }
     }
     let jobs = DispatchGroup()
+    let checkCodex = manual || now >= nextCodexCheck
+    if checkCodex { nextCodexCheck = now + 300 }
     for source in ["codex", "gemini"] {
       jobs.enter()
       DispatchQueue.global(qos: .utility).async {
-        let result = Self.readLocal(source, script: url)
+        let mode = source == "codex" && checkCodex ? (manual ? "live" : "auto") : "local"
+        let result = Self.readLocal(source, script: url, mode: mode)
         DispatchQueue.main.async {
           defer { jobs.leave() }
           guard self.generation == round else { return }
           if source == "codex" {
-            if let result { self.cx = result.codex }
+            if let value = result?.codex, value.at >= (self.cx?.at ?? 0) {
+              self.cx = value
+            }
           } else {
             self.online = result?.gemini != nil
             if let ag = result?.gemini { self.ag = ag }
@@ -454,11 +473,11 @@ final class Model: ObservableObject {
     }
   }
 
-  private static func readLocal(_ source: String, script: URL) -> Reading? {
+  private static func readLocal(_ source: String, script: URL, mode: String) -> Reading? {
     let process = Process()
     let pipe = Pipe()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
-    process.arguments = ["-I", "-B", script.path, source]
+    process.arguments = ["-I", "-B", script.path, source, mode]
     process.standardOutput = pipe
     process.standardError = FileHandle.nullDevice
     do {
@@ -485,7 +504,7 @@ final class Model: ObservableObject {
     busy = false
     if pendingRefresh {
       pendingRefresh = false
-      refresh()
+      refresh(manual: true)
     }
     updated?()
   }

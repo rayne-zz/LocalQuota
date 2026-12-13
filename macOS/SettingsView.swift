@@ -68,6 +68,13 @@ struct SettingsView: View {
         Button("隐藏菜单栏额度") { model.showMenuCards([]) }.disabled(model.menuIDs.isEmpty)
       }
       HStack(spacing: 12) {
+        Text("小组件大小")
+        Slider(value: Binding(get: { Double(model.zoom) }, set: { model.setZoom(CGFloat($0)) }),
+               in: 0.75...1.5, step: 0.05).accessibilityLabel("小组件大小")
+        Text("\(Int((model.scale * 100).rounded()))%").monospacedDigit().frame(width: 48)
+        Button("还原大小") { model.setZoom(1) }.disabled(model.zoom == 1)
+      }
+      HStack(spacing: 12) {
         Text("菜单栏周期")
         Picker("菜单栏周期", selection: Binding(get: { model.menuPeriod }, set: model.setMenuPeriod)) {
           Text("短周期").tag(MenuPeriod.short)

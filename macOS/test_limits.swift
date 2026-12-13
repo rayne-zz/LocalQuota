@@ -36,6 +36,21 @@ struct TestLimits {
     defer { defaults.removePersistentDomain(forName: suite) }
     defaults.set(true, forKey: "ShowInMenuBar")
     let model = Model(preferences: defaults)
+    model.updateAccounts([])
+    for count in 1...4 {
+      model.showCards(Set(model.cards.prefix(count).map(\.id)))
+      for step in 15...30 {
+        model.setZoom(CGFloat(step) / 20)
+        precondition(model.widgetSize.width == ceil(CGFloat(count * 167 + 7) * model.zoom))
+        precondition(model.widgetSize.height == ceil(146 * model.zoom))
+      }
+    }
+    precondition(Model(preferences: defaults).zoom == 1.5)
+    model.availableWidth = 600
+    precondition(model.widgetSize.width <= 600)
+    model.availableWidth = .infinity
+    model.setZoom(1)
+    model.showCards(["codex","antigravity","gemini"])
     func account(_ n: Int, _ name: String, _ enabled: Bool = true) -> WebAccount {
       WebAccount(account: String(n), label: name, slot: n, enabled: enabled)
     }

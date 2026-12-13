@@ -91,10 +91,77 @@ def codex():
         except (ValueError,OSError,KeyError,TypeError): continue
     return latest
 
+def live_limits(data, now):
+    if data.get('limitId') not in ('codex',None): return None
+    result={'at':now,'source':'cli'}
+    for slot in ('primary','secondary'):
+        w=data.get(slot) or {}
+        key={300:'short',10080:'week'}.get(w.get('windowDurationMins'))
+        used,reset=w.get('usedPercent'),w.get('resetsAt')
+        if (key and type(used) in (int,float) and 0<=used<=100
+                and type(reset) in (int,float) and now<reset<1e11):
+            result[key]={'pct':100-used,'reset':reset}
+    return result if 'short' in result and 'week' in result else None
+
+def query_codex():
+    # Only communicate with the installed CLI over stdio. Never open auth files.
+    import select
+    paths=['/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex',
+           '/Applications/Codex.app/Contents/Resources/codex',
+           '/opt/homebrew/bin/codex','/usr/local/bin/codex']
+    cli=next((p for p in paths if os.access(p,os.X_OK)),None)
+    if not cli: return None
+    proc=subprocess.Popen([cli,'app-server'],cwd='/',stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+    deadline=time.monotonic()+9
+    def send(method,params,number=None):
+        msg={'method':method,'params':params}
+        if number is not None: msg['id']=number
+        proc.stdin.write(json.dumps(msg).encode()+b'\n')
+        proc.stdin.flush()
+    def receive(number):
+        buffer=b''
+        while time.monotonic()<deadline and len(buffer)<1048576:
+            if not select.select([proc.stdout],[],[],max(0,deadline-time.monotonic()))[0]: break
+            chunk=os.read(proc.stdout.fileno(),65536)
+            if not chunk: break
+            buffer+=chunk
+            while b'\n' in buffer:
+                line,buffer=buffer.split(b'\n',1)
+                event=json.loads(line)
+                if event.get('id')==number and 'method' not in event:
+                    return event.get('result')
+        return None
+    try:
+        send('initialize',{'clientInfo':{'name':'localquota','version':'1.6.0'}},1)
+        if receive(1) is None: return None
+        send('initialized',{})
+        send('account/rateLimits/read',{},2)
+        response=receive(2) or {}
+        limits=(response.get('rateLimitsByLimitId') or {}).get('codex') or response.get('rateLimits')
+        return live_limits(limits or {},time.time())
+    finally:
+        proc.stdin.close()
+        try: proc.wait(timeout=0.6)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+        proc.stdout.close()
+
+def read_codex(mode):
+    snapshot=codex()
+    now=time.time()
+    stale=not snapshot or now-snapshot['at']>300 or any(
+        ((snapshot.get(key) or {}).get('reset') or 0)<=now for key in ('short','week'))
+    if mode=='live' or (mode=='auto' and stale):
+        try: return query_codex() or snapshot
+        except (OSError,ValueError,TypeError,AttributeError,subprocess.SubprocessError): pass
+    return snapshot
+
 if __name__=='__main__':
     out={}
     for name,fn in [('codex',codex),('gemini',gemini)]:
         if len(sys.argv)>1 and sys.argv[1]!=name: continue
-        try: out[name]=fn()
+        try: out[name]=read_codex(sys.argv[2]) if name=='codex' and len(sys.argv)>2 else fn()
         except Exception: out[name]=None
     print(json.dumps(out,allow_nan=False))
