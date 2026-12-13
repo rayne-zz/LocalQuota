@@ -189,6 +189,16 @@ final class Delegate: NSObject, NSApplicationDelegate {
     }
   }
 
+  @objc private func openFromStatus(_ sender: NSStatusBarButton) {
+    sender.highlight(false)
+    showSettings()
+    // AppKit finishes tracking the menu bar click after the action returns.
+    DispatchQueue.main.async { [weak sender] in
+      sender?.highlight(false)
+      sender?.needsDisplay = true
+    }
+  }
+
   func updateStatus() {
     let selected = model.cards.filter { model.menuIDs.contains($0.id) }
     for id in Set(statusItems.keys).subtracting(selected.map(\.id)) {
@@ -201,7 +211,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         item.button?.image = card.image(size: 18)
         item.button?.imagePosition = .imageLeading
         item.button?.target = self
-        item.button?.action = #selector(showSettings)
+        item.button?.action = #selector(openFromStatus(_:))
       }
       guard let button = statusItems[card.id]?.button else { continue }
       let pair = card.reading(in: model)
@@ -219,7 +229,25 @@ final class Delegate: NSObject, NSApplicationDelegate {
       case .claude where pair == nil: tip += " · 等待 Claude Code 额度"
       default: break
       }
-      button.title = " " + model.menuPeriod.text(pair, now: model.now) + (warning == nil ? "" : " ⚠︎")
+      let title = " " + model.menuPeriod.text(pair, now: model.now) + (warning == nil ? "" : " ⚠︎")
+      if button.title != title {
+        // Clear the pressed background at its old width before AppKit resizes the item.
+        button.highlight(false)
+        button.displayIfNeeded()
+        NSAnimationContext.runAnimationGroup { context in
+          context.duration = 0
+          context.allowsImplicitAnimation = false
+          button.title = title
+          button.invalidateIntrinsicContentSize()
+          button.window?.contentView?.layoutSubtreeIfNeeded()
+        }
+        DispatchQueue.main.async { [weak button] in
+          guard let button, button.title == title else { return }
+          button.highlight(false)
+          button.needsDisplay = true
+          button.window?.displayIfNeeded()
+        }
+      }
       if let warning { tip += " · " + warning }
       if let pair {
         let recorded = Date(timeIntervalSince1970: pair.at)
