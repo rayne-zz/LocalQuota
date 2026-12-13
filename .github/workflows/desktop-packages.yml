@@ -57,9 +57,27 @@ jobs:
                   if not (info.external_attr >> 16) & 0o100 or b'\r\n' in archive.read(info):
                       raise SystemExit('Invalid executable: ' + name)
           PYTHON
-      - name: Publish v1.6.0
+      - name: Publish v1.6.1
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh release create v1.6.0 LocalQuota-Windows-x64.zip LocalQuota-macOS.zip --target "$GITHUB_SHA" --title 'LocalQuota 1.6.0 · Mac 小组件缩放与 Codex 实时查询' --notes 'macOS 在「显示内容」中可按 75%–150% 等比例缩放小组件，单列和多列均可使用。移到右上角时距可用区域上边和右边各 8 点。点刷新通过已登录的 Codex CLI 查询额度，失败时沿用本地记录。Mac 解压后双击「安装.command」。Windows 沿用 1.5.4，完整解压后双击「启动 LocalQuota.vbs」。'
+          cat > release.md <<'NOTES'
+          ## 下载 LocalQuota
+
+          **本次仅更新项目首页与使用说明。** 已安装以下版本的用户无需重新安装。
+
+          | 平台 | 下载 | 启动方式 |
+          | :--- | :--- | :--- |
+          | Windows 10 / 11 x64 | [便携包 · 1.5.4](https://github.com/rayne-zz/LocalQuota/releases/download/v1.6.1/LocalQuota-Windows-x64.zip) | 完整解压后双击 `启动 LocalQuota.vbs` |
+          | macOS 14+ | [源码安装包 · 1.6.0](https://github.com/rayne-zz/LocalQuota/releases/download/v1.6.1/LocalQuota-macOS.zip) | 安装 Apple 命令行工具，解压后双击 `安装.command` |
+
+          ## 第一次打开
+
+          - 点击左上角设置按钮，在「显示内容」中点 **只看** 切换到单列，也可以同时显示多个来源。
+          - Mac 支持 **75%–150%** 等比例缩放，Windows 可分别选择桌面与托盘显示内容。
+          - 使用独立 Gemini 账号时，在浏览器中加载整个 `extension` 文件夹。
+
+          [Windows 指南](https://github.com/rayne-zz/LocalQuota/blob/v1.6.1/Windows/README.md) · [macOS 指南](https://github.com/rayne-zz/LocalQuota/blob/v1.6.1/macOS/README.md) · [反馈问题](https://github.com/rayne-zz/LocalQuota/issues)
+          NOTES
+          gh release create v1.6.1 LocalQuota-Windows-x64.zip LocalQuota-macOS.zip --target "$GITHUB_SHA" --title 'LocalQuota 1.6.1 · 双平台下载与配置指南' --notes-file release.md

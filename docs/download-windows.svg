@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="238" height="60" viewBox="0 0 238 60">
+  <title>下载 Windows 10 / 11 x64 便携包</title>
+  <rect width="238" height="60" rx="12" fill="#155BC0"/>
+  <g fill="white" font-family="system-ui, sans-serif">
+    <path d="M19 18h11v11H19zm13 0h11v11H32zM19 31h11v11H19zm13 0h11v11H32z"/>
+    <text x="59" y="26" font-size="15" font-weight="650">Windows 10 / 11</text>
+    <text x="59" y="45" font-size="12" opacity=".9">下载 x64 便携包</text>
+  </g>
+  <path d="M210 19v16m-6-6 6 6 6-6m-14 12h16" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
