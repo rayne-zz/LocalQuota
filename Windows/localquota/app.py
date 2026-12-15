@@ -900,7 +900,7 @@ def _acquire_single_instance_mutex() -> int | None:
     """Prevent duplicate LocalQuota instances on Windows."""
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateMutexW.restype = ctypes.c_void_p
-    handle = kernel32.CreateMutexW(None, False, "Local\\LocalQuotaWindowsSingleInstance")
+    handle = kernel32.CreateMutexW(None, False, bridge_win.DESKTOP_MUTEX)
     err = ctypes.get_last_error()
     if err == 183:  # ERROR_ALREADY_EXISTS
         if handle:

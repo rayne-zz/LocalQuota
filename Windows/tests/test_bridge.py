@@ -77,6 +77,20 @@ class BridgeTests(unittest.TestCase):
         self.assertFalse(request.exists())
         self.assertEqual(b.accounts()[0]["account"], self.keys[1])
 
+    def test_desktop_lifetime_controls_only_browser_schedule(self):
+        interval = self.base / "interval"
+        config = {"op": "config", "bindings": True}
+        original = (self.base / b.CONFIG).read_bytes()
+        for minutes in (0, 3, 5, 10, 15, 30):
+            interval.write_text(str(minutes))
+            for running in (True, False, True):
+                with patch.object(b, "desktop_running", return_value=running):
+                    result = b.handle(config)
+                    self.assertEqual(result["interval"], minutes if running else 0)
+                    self.assertEqual(len(result["bindings"]), 2)
+                    self.assertEqual(interval.read_text(), str(minutes))
+                    self.assertEqual((self.base / b.CONFIG).read_bytes(), original)
+
     def test_match_and_mismatch_protection(self) -> None:
         for i in (0, 1):
             self.assertEqual(b.handle(self.msg(i))["status"], "ok")

@@ -57,7 +57,7 @@ jobs:
                   if not (info.external_attr >> 16) & 0o100 or b'\r\n' in archive.read(info):
                       raise SystemExit('Invalid executable: ' + name)
           PYTHON
-      - name: Publish v1.6.3
+      - name: Publish v1.6.4
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -65,12 +65,12 @@ jobs:
           cat > release.md <<'NOTES'
           ## 下载 LocalQuota
 
-          **macOS 1.6.3** 修复从短周期切到双周期时，菜单栏背景仍停留在旧宽度的问题。Windows 沿用 1.5.4。
+          **Windows 1.6.4** 退出小组件后暂停 Gemini 网页定时同步，重新启动后按原频率恢复。账号绑定和「仅手动」设置都会保留。升级后请在扩展管理页重新加载一次 LocalQuota，使浏览器连接到新版连接器。macOS 沿用 1.6.3。
 
           | 平台 | 下载 | 启动方式 |
           | :--- | :--- | :--- |
-          | Windows 10 / 11 x64 | [便携包 · 1.5.4](https://github.com/rayne-zz/LocalQuota/releases/download/v1.6.3/LocalQuota-Windows-x64.zip) | 完整解压后双击 `启动 LocalQuota.vbs` |
-          | macOS 14+ | [源码安装包 · 1.6.3](https://github.com/rayne-zz/LocalQuota/releases/download/v1.6.3/LocalQuota-macOS.zip) | 安装 Apple 命令行工具，解压后双击 `安装.command` |
+          | Windows 10 / 11 x64 | [便携包 · 1.6.4](https://github.com/rayne-zz/LocalQuota/releases/download/v1.6.4/LocalQuota-Windows-x64.zip) | 完整解压后双击 `启动 LocalQuota.vbs` |
+          | macOS 14+ | [源码安装包 · 1.6.3](https://github.com/rayne-zz/LocalQuota/releases/download/v1.6.4/LocalQuota-macOS.zip) | 安装 Apple 命令行工具，解压后双击 `安装.command` |
 
           ## 第一次打开
 
@@ -78,6 +78,6 @@ jobs:
           - Mac 支持 **75%–150%** 等比例缩放，Windows 可分别选择桌面与托盘显示内容。
           - 使用独立 Gemini 账号时，在浏览器中加载整个 `extension` 文件夹。
 
-          [Windows 指南](https://github.com/rayne-zz/LocalQuota/blob/v1.6.3/Windows/README.md) · [macOS 指南](https://github.com/rayne-zz/LocalQuota/blob/v1.6.3/macOS/README.md) · [反馈问题](https://github.com/rayne-zz/LocalQuota/issues)
+          [Windows 指南](https://github.com/rayne-zz/LocalQuota/blob/v1.6.4/Windows/README.md) · [macOS 指南](https://github.com/rayne-zz/LocalQuota/blob/v1.6.4/macOS/README.md) · [反馈问题](https://github.com/rayne-zz/LocalQuota/issues)
           NOTES
-          gh release create v1.6.3 LocalQuota-Windows-x64.zip LocalQuota-macOS.zip --target "$GITHUB_SHA" --title 'LocalQuota 1.6.3 · 修复 Mac 菜单栏周期切换高亮残留' --notes-file release.md
+          gh release create v1.6.4 LocalQuota-Windows-x64.zip LocalQuota-macOS.zip --target "$GITHUB_SHA" --title 'LocalQuota 1.6.4 · Windows 退出后暂停网页自动同步' --notes-file release.md

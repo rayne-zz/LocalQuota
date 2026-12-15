@@ -31,6 +31,19 @@ except ImportError:
 ORIGIN = EXTENSION_ORIGIN
 BASE = data_dir()
 CONFIG = "binding.json"
+DESKTOP_MUTEX = r"Local\LocalQuotaWindowsSingleInstance"
+
+
+def desktop_running() -> bool:
+    """Probe the process-owned mutex without creating or holding it."""
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenMutexW.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_wchar_p]
+    kernel.OpenMutexW.restype = ctypes.c_void_p
+    handle = kernel.OpenMutexW(0x00100000, False, DESKTOP_MUTEX)  # SYNCHRONIZE
+    if not handle:
+        return False
+    kernel.CloseHandle(ctypes.c_void_p(handle))
+    return True
 
 # Registry paths under HKCU for Chromium-based browsers on Windows.
 BROWSER_REG_PATHS: dict[str, str] = {
@@ -339,6 +352,9 @@ def handle(msg):
         except (OSError,ValueError): interval=10
         result=dict(slots=[x['slot'] for x in rows],interval=interval if interval in (0,3,5,10,15,30) else 10)
         if msg.get('bindings'):
+            # Only pause the browser schedule. Preserve the saved frequency and manual actions.
+            if not desktop_running():
+                result['interval'] = 0
             result['bindings']=[dict(slot=r['slot'],account=r['account']) for r in rows]
         return result
     if msg.get('op')=='relocate':
@@ -410,8 +426,8 @@ def watch(poll_interval: float = 0.2) -> None:
         except OSError:
             return 0
 
-    def config_stamp() -> tuple[int, int]:
-        return (stamp(BASE / CONFIG), stamp(prefs))
+    def config_stamp() -> tuple[int, int, bool]:
+        return (stamp(BASE / CONFIG), stamp(prefs), desktop_running())
 
     handle, err = _create_file_win(watch_lock, _CREATE_ALWAYS)
     if handle == _INVALID_HANDLE_VALUE:
