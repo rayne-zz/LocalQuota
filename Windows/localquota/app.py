@@ -31,7 +31,7 @@ from localquota.dialogs import (
     DiagnoseDialog,
     ImportSnapshotDialog,
 )
-from localquota.models import Pair, WebAccount, card_titles, reconcile_cards, visible_cards
+from localquota.models import Pair, WebAccount, card_titles, displayed_web_accounts, reconcile_cards, visible_cards
 from localquota.paths import extension_dir
 from localquota.settings_window import SettingsWindow
 from localquota.widget_view import COLOR_LOW, COLOR_MINT, GroupIconWidget, LocalQuotaWindow
@@ -153,6 +153,7 @@ class LocalQuotaController(QObject):
         self.online: bool = False
         self._pending_local = False
         self._target = None
+        self._requested_accounts: set[str] = set()
         self._request_id = None
         self._web_status = {}
         self.busy: bool = False
@@ -309,9 +310,13 @@ class LocalQuotaController(QObject):
 
     def _account_status(self, row: WebAccount) -> str | None:
         updated = max(row.issue_at, row.pair.at if row.pair else 0)
-        if self.requested and self._manual_web and self._target in (None, row.account):
+        if self.requested and self._manual_web and row.account in self._requested_accounts:
             if updated < self._manual_start:
                 return "正在同步…"
+        if row.account not in displayed_web_accounts(self.accounts, self._settings) and not (
+            self._target == row.account and self.requested
+        ):
+            return "已隐藏 · 暂停自动刷新"
         message, since = self._web_status.get(row.account, (None, 0))
         return message if updated < since else None
 
@@ -461,7 +466,9 @@ class LocalQuotaController(QObject):
         if self.requested and time.time() - self._manual_start < 3:
             return
         self._target = account
-        targets = [row for row in self.active_accounts if account in (None, row.account)]
+        selected = {account} if account else displayed_web_accounts(self.accounts, self._settings)
+        targets = [row for row in self.active_accounts if row.account in selected]
+        self._requested_accounts = {row.account for row in targets}
         for row in targets:
             self._web_status.pop(row.account, None)
         self.requested = True
@@ -510,7 +517,9 @@ class LocalQuotaController(QObject):
         step = self._manual_step
         if web:
             self.accounts = gemini_store.load_accounts()
-        active = [r for r in self.active_accounts if self._target in (None, r.account)]
+        if not self._target:
+            self._requested_accounts.intersection_update(displayed_web_accounts(self.accounts, self._settings))
+        active = [r for r in self.active_accounts if r.account in self._requested_accounts]
         count = len(active)
         pending = [row for row in active if row.issue_at < start and (not row.pair or row.pair.at < start)]
         failed = [row for row in active if row.issue_at >= start and (not row.pair or row.issue_at >= row.pair.at)]

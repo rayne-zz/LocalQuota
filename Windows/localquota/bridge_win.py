@@ -28,6 +28,8 @@ except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from localquota.paths import EXTENSION_ORIGIN, HOST_NAME, app_root, data_dir
 
+from localquota.models import WebAccount, displayed_web_accounts
+
 ORIGIN = EXTENSION_ORIGIN
 BASE = data_dir()
 CONFIG = "binding.json"
@@ -336,6 +338,19 @@ def actual_slot(path):
     m=re.fullmatch(r'/u/(\d{1,2})/usage/?',path)
     return int(m[1]) if m else None
 
+def shown_accounts(rows):
+    try:
+        settings = json.loads((BASE / "settings.json").read_bytes())
+    except FileNotFoundError:
+        settings = {}
+    except (OSError, ValueError):
+        return set()
+    if not isinstance(settings, dict):
+        return set()
+    accounts = [WebAccount(r["account"], "", r["slot"], r["enabled"]) for r in rows]
+    return displayed_web_accounts(accounts, settings)
+
+
 def handle(msg):
     all_rows=accounts()
     rows=[x for x in all_rows if x['enabled']]
@@ -352,9 +367,15 @@ def handle(msg):
         except (OSError,ValueError): interval=10
         result=dict(slots=[x['slot'] for x in rows],interval=interval if interval in (0,3,5,10,15,30) else 10)
         if msg.get('bindings'):
-            # Only pause the browser schedule. Preserve the saved frequency and manual actions.
-            if not desktop_running():
+            shown = shown_accounts(all_rows)
+            if not shown or not desktop_running():
                 result['interval'] = 0
+            # Keep the watch connected when all accounts are hidden. Older workers
+            # can only filter by the returned list, so limit it when possible.
+            if msg.get('visibility'):
+                result['visible'] = sorted(shown)
+            elif shown:
+                rows = [r for r in rows if r['account'] in shown]
             result['bindings']=[dict(slot=r['slot'],account=r['account']) for r in rows]
         return result
     if msg.get('op')=='relocate':
@@ -426,8 +447,8 @@ def watch(poll_interval: float = 0.2) -> None:
         except OSError:
             return 0
 
-    def config_stamp() -> tuple[int, int, bool]:
-        return (stamp(BASE / CONFIG), stamp(prefs), desktop_running())
+    def config_stamp() -> tuple[int, int, int, bool]:
+        return (stamp(BASE / CONFIG), stamp(prefs), stamp(BASE / "settings.json"), desktop_running())
 
     handle, err = _create_file_win(watch_lock, _CREATE_ALWAYS)
     if handle == _INVALID_HANDLE_VALUE:

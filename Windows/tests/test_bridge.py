@@ -91,6 +91,26 @@ class BridgeTests(unittest.TestCase):
                     self.assertEqual(interval.read_text(), str(minutes))
                     self.assertEqual((self.base / b.CONFIG).read_bytes(), original)
 
+    def test_only_displayed_accounts_are_scheduled(self):
+        config = dict(op="config", bindings=True, visibility=True)
+        settings = self.base / "settings.json"
+        (self.base / "interval").write_text("3")
+        first, second = self.keys
+        with patch.object(b, "desktop_running", return_value=True):
+            for desktop, tray, expected in [
+                (["codex"], [], []),
+                (["codex"], ["web:" + first], [first]),
+                (["web:" + second], [], [second]),
+                (["web:" + second], ["web:" + first], sorted(self.keys)),
+                (["*"], [], sorted(self.keys)),
+                ([], [], sorted(self.keys)),
+            ]:
+                b.save(settings, dict(visible_cards=desktop, tray_cards=tray))
+                result = b.handle(config)
+                self.assertEqual(result["visible"], expected)
+                self.assertEqual(result["interval"], 3 if expected else 0)
+                self.assertEqual(len(result["bindings"]), 2)
+
     def test_match_and_mismatch_protection(self) -> None:
         for i in (0, 1):
             self.assertEqual(b.handle(self.msg(i))["status"], "ok")

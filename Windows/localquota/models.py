@@ -138,3 +138,11 @@ def visible_cards(cards: dict[str, str], selection: object) -> set[str]:
     if selection == ["*"]:
         return set(cards)
     return reconcile_cards(cards, selection) or (set(cards) - {"claude"})
+
+
+def displayed_web_accounts(accounts: list[WebAccount], settings: dict) -> set[str]:
+    """A web account is displayed if either its card or its tray icon is selected."""
+    cards = card_titles(accounts)
+    displayed = visible_cards(cards, settings.get("visible_cards", []))
+    displayed |= reconcile_cards(cards, settings.get("tray_cards", []))
+    return {row.account for row in accounts if row.enabled and "web:" + row.account in displayed}

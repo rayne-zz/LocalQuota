@@ -77,7 +77,7 @@ function listen() {
   });
   conn.postMessage({op:'watch'});
 }
-const config=()=>native({op:'config',bindings:true});
+const config=()=>native({op:'config',bindings:true,visibility:true});
 function configure() {
   const next=configuration.catch(()=>{}).then(async()=>{
     const conf=await config();
@@ -126,8 +126,13 @@ async function sync(reason,request={}) {
     const conf=await configure();
     const {signal}=controller;
     if (signal.aborted) return;
-    const targets=conf.bindings.filter(row=>!request.account || row.account===request.account);
-    if (!targets.length) return await status('setup');
+    const selected=(cfg,row)=>request.account ? row.account===request.account
+      : !Array.isArray(cfg.visible) || cfg.visible.includes(row.account);
+    const targets=conf.bindings.filter(row=>selected(conf,row));
+    if (!targets.length) {
+      if (conf.bindings.length && !request.account) return;
+      return await status('setup');
+    }
     if (!conf.interval && reason!=='manual') return;
     const window=request.wake?.windowId!=null ? {id:request.wake.windowId}
       : (await chrome.windows.getAll({windowTypes:['normal']})).find(w=>!w.incognito);
@@ -149,13 +154,13 @@ async function sync(reason,request={}) {
         const row=queue.shift();
         const latest=await config();
         if (signal.aborted) return;
-        if (!latest.bindings?.some(b=>b.account===row.account && b.slot===row.slot)
+        if (!selected(latest,row) || !latest.bindings?.some(b=>b.account===row.account && b.slot===row.slot)
             || (!latest.interval && reason!=='manual')) continue;
         const wake=row.slot===request.wakeSlot ? request.wake : null;
         let data=await scan(window.id,row.slot,signal,wake);
         if (['timeout','dom_miss'].includes(data.error) && !signal.aborted) {
           const check=await config();
-          if (check.bindings?.some(b=>b.account===row.account && b.slot===row.slot)
+          if (selected(check,row) && check.bindings?.some(b=>b.account===row.account && b.slot===row.slot)
               && (reason==='manual'||check.interval)) {
             data=await scan(window.id,row.slot,signal);
           }

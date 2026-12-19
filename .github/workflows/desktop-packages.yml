@@ -57,7 +57,7 @@ jobs:
                   if not (info.external_attr >> 16) & 0o100 or b'\r\n' in archive.read(info):
                       raise SystemExit('Invalid executable: ' + name)
           PYTHON
-      - name: Publish v1.6.6
+      - name: Publish v1.6.7
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -65,12 +65,14 @@ jobs:
           cat > release.md <<'NOTES'
           ## 下载 LocalQuota
 
-          **macOS 1.6.6** 定时同步和全局刷新只查询桌面或菜单栏显示的 Gemini 网页账号。全部隐藏时不会自动开页，仍可在「Gemini 账号」中单独点「刷新」。退出应用后暂停定时同步。Windows 沿用 1.6.4。
+          **Windows 1.6.7** 仅在桌面或系统托盘勾选的 Gemini 账号会参与定时和全局刷新。全部隐藏时不再自动打开用量页，仍可在「Gemini 账号」中单独刷新。macOS 沿用 1.6.6。
+
+          **Windows 升级** 请退出旧版，完整解压新包并启动。在浏览器扩展管理页重新加载 LocalQuota。若更换目录，请重新绑定并加载新目录下的 `extension` 文件夹。
 
           | 平台 | 下载 | 启动方式 |
           | :--- | :--- | :--- |
-          | Windows 10 / 11 x64 | [便携包 · 1.6.4](https://github.com/rayne-zz/LocalQuota/releases/download/v1.6.6/LocalQuota-Windows-x64.zip) | 完整解压后双击 `启动 LocalQuota.vbs` |
-          | macOS 14+ | [源码安装包 · 1.6.6](https://github.com/rayne-zz/LocalQuota/releases/download/v1.6.6/LocalQuota-macOS.zip) | 安装 Apple 命令行工具，解压后双击 `安装.command` |
+          | Windows 10 / 11 x64 | [便携包 · 1.6.7](https://github.com/rayne-zz/LocalQuota/releases/download/v1.6.7/LocalQuota-Windows-x64.zip) | 完整解压后双击 `启动 LocalQuota.vbs` |
+          | macOS 14+ | [源码安装包 · 1.6.6](https://github.com/rayne-zz/LocalQuota/releases/download/v1.6.7/LocalQuota-macOS.zip) | 安装 Apple 命令行工具，解压后双击 `安装.command` |
 
           ## 第一次打开
 
@@ -78,6 +80,6 @@ jobs:
           - Mac 支持 **75%–150%** 等比例缩放，Windows 可分别选择桌面与托盘显示内容。
           - 使用独立 Gemini 账号时，在浏览器中加载整个 `extension` 文件夹。
 
-          [Windows 指南](https://github.com/rayne-zz/LocalQuota/blob/v1.6.6/Windows/README.md) · [macOS 指南](https://github.com/rayne-zz/LocalQuota/blob/v1.6.6/macOS/README.md) · [反馈问题](https://github.com/rayne-zz/LocalQuota/issues)
+          [Windows 指南](https://github.com/rayne-zz/LocalQuota/blob/v1.6.7/Windows/README.md) · [macOS 指南](https://github.com/rayne-zz/LocalQuota/blob/v1.6.7/macOS/README.md) · [反馈问题](https://github.com/rayne-zz/LocalQuota/issues)
           NOTES
-          gh release create v1.6.6 LocalQuota-Windows-x64.zip LocalQuota-macOS.zip --target "$GITHUB_SHA" --title 'LocalQuota 1.6.6 · Mac 跳过隐藏的 Gemini 账号' --notes-file release.md
+          gh release create v1.6.7 LocalQuota-Windows-x64.zip LocalQuota-macOS.zip --target "$GITHUB_SHA" --title 'LocalQuota 1.6.7 · Windows 跳过隐藏的 Gemini 账号' --notes-file release.md

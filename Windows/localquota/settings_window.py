@@ -230,7 +230,7 @@ class SettingsWindow(QDialog):
         for key, title in periods.items():
             self.period.addItem(title, key)
         self.period.activated.connect(lambda: c._set_tray(set(c._settings["tray_cards"]), self.period.currentData()))
-        line(display, QLabel("托盘周期"), self.period, None, QLabel("隐藏卡片后仍会同步", objectName="hint"))
+        line(display, QLabel("托盘周期"), self.period, None, QLabel("桌面和托盘都隐藏时暂停刷新", objectName="hint"))
         self.frequency = QComboBox()
         for n in (3, 5, 10, 15, 30, 0):
             self.frequency.addItem(f"每 {n} 分钟" if n else "仅手动", n)
