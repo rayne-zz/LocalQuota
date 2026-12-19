@@ -21,11 +21,22 @@ class Tests(unittest.TestCase):
             return b.handle(dict(op='config',bindings=True))
         prefs=b.BASE/'interval'
         prefs.write_text('3')
+        display=b.BASE/'web-display.json'
+        display.write_text(json.dumps({'visible':self.keys}))
         self.assertEqual(config()['interval'],0)
         for _ in range(2):
             with (b.BASE/'desktop.lock').open('a') as lock:
                 fcntl.flock(lock,fcntl.LOCK_EX)
                 self.assertEqual(config()['interval'],3)
+                display.write_text(json.dumps({'visible':[self.keys[1]]}))
+                self.assertEqual(config()['slots'],[1])
+                display.write_text(json.dumps({'visible':[self.keys[1]],'manual':self.keys[0]}))
+                self.assertEqual(config()['slots'],[0])
+                self.assertEqual(config()['interval'],0)
+                display.write_text('{"visible":[]}')
+                self.assertEqual(config()['interval'],0)
+                self.assertEqual(len(config()['bindings']),2)
+                display.write_text(json.dumps({'visible':self.keys}))
                 prefs.write_text('0')
                 self.assertEqual(config()['interval'],0)
                 prefs.write_text('3')

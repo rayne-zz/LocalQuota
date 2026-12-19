@@ -72,7 +72,7 @@ Track **Codex**, **Antigravity**, **Gemini** and **Claude Code** quotas on Windo
 | **Claude Code** | 默认收起。在设置中接入后重启 Claude Code | 支持订阅额度的账号会在回复后通过[官方状态栏](https://code.claude.com/docs/en/statusline#rate-limit-usage)更新。 |
 
 > [!TIP]
-> **独立 Gemini 账号**需要在浏览器中选择整个 `extension` 文件夹。Windows 和 macOS 都会在退出 LocalQuota 后暂停定时同步，重新启动后按原频率恢复。隐藏桌面卡片后仍会同步，想暂停时请在「Gemini 账号」里关闭同步。查看 [Windows 配置步骤](Windows/README.md#配置独立-gemini-网页多账号) 或 [Mac 配置步骤](macOS/README.md#配置-gemini-多账号)。
+> **独立 Gemini 账号**需要在浏览器中选择整个 `extension` 文件夹。Windows 和 macOS 都会在退出 LocalQuota 后暂停定时同步，重新启动后按原频率恢复。Mac 只定时刷新桌面或菜单栏显示的账号。Windows 隐藏卡片后仍会同步，想暂停时请在「Gemini 账号」里关闭同步。查看 [Windows 配置步骤](Windows/README.md#配置独立-gemini-网页多账号) 或 [Mac 配置步骤](macOS/README.md#配置-gemini-多账号)。
 
 <details>
 <summary>如何接入或断开 Claude Code？</summary>

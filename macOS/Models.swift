@@ -143,6 +143,32 @@ final class Model: ObservableObject {
     return chosen.isEmpty ? available.filter { $0.id != WidgetCard.claude.id } : chosen
   }
 
+  var displayedWebAccounts: Set<String> {
+    let ids = menuIDs.union(visibleCards.map(\.id))
+    return Set(active.filter { ids.contains(WidgetCard.web($0).id) }.map(\.account))
+  }
+
+  private struct WebDisplay: Codable, Equatable {
+    let visible: [String]
+    let manual: String?
+  }
+  private var lastDisplay: WebDisplay?
+  private var manualTarget: String? { didSet { publishDisplay() } }
+
+  private func publishDisplay() {
+    guard desktopLock != nil else { return }
+    let state = WebDisplay(visible: displayedWebAccounts.sorted(), manual: manualTarget)
+    guard state != lastDisplay else { return }
+    let url = GeminiPanel.dir.appendingPathComponent("web-display.json")
+    do {
+      try JSONEncoder().encode(state).write(to: url, options: .atomic)
+      lastDisplay = state
+    } catch {
+      // Pause the schedule if the bridge cannot learn the new selection.
+      desktopLock = nil
+    }
+  }
+
   // Default follows new accounts, keeping Claude opt-in. Never allow a blank widget.
   func showCards(_ ids: Set<String>) {
     let available = Set(cards.map(\.id))
@@ -151,6 +177,7 @@ final class Model: ObservableObject {
     if chosen == available { saveSelection(["*"]) }
     else if chosen == available.subtracting([WidgetCard.claude.id]) { saveSelection([]) }
     else { saveSelection(chosen) }
+    publishDisplay()
     updated?()
   }
 
@@ -170,6 +197,7 @@ final class Model: ObservableObject {
   func showMenuCards(_ ids: Set<String>) {
     menuIDs = ids.intersection(cards.map(\.id))
     preferences.set(menuIDs.sorted(), forKey: Self.menuKey)
+    publishDisplay()
     updated?()
   }
 
@@ -194,6 +222,7 @@ final class Model: ObservableObject {
     if !selection.contains("*") { saveSelection(reconcile(selection)) }
     let menu = reconcile(menuIDs)
     if menu != menuIDs { showMenuCards(menu) }
+    publishDisplay()
   }
 
   var width: CGFloat { CGFloat(min(4, visibleCards.count) * 167 + 7) }
@@ -238,7 +267,8 @@ final class Model: ObservableObject {
     refreshTurns += 1
     if account == nil { refresh(manual: true) }
     reloadWeb()
-    let rows = active.filter { account == nil || $0.account == account }
+    let visible = displayedWebAccounts
+    let rows = active.filter { row in account.map { $0 == row.account } ?? visible.contains(row.account) }
     guard let first = rows.first else { return }
     let start = Date().timeIntervalSince1970
     if let progress = webProgress, !webPending.isEmpty, start - progress.started < 3 { return }
@@ -249,6 +279,7 @@ final class Model: ObservableObject {
     let keys = Set(rows.map(\.account))
     webTimeout?.cancel()
     webProgress = nil
+    manualTarget = nil
     webPending = []
     for key in keys { webFailures.removeValue(forKey: key) }
     webSucceeded.subtract(keys)
@@ -256,6 +287,7 @@ final class Model: ObservableObject {
       failWeb(keys, "请先打开 " + GeminiPanel.browser)
       return
     }
+    manualTarget = account
     let request = WebRefresh(id: id, account: account, wakeSlot: wake ? first.slot : nil)
     do {
       try ensureDirectory()
@@ -302,6 +334,7 @@ final class Model: ObservableObject {
       webTimeout?.cancel()
       webTimeout = nil
       webProgress = nil
+      manualTarget = nil
     }
   }
 
@@ -377,6 +410,7 @@ final class Model: ObservableObject {
         webTimeout?.cancel()
         webTimeout = nil
         webProgress = nil
+        manualTarget = nil
       }
     }
     now = Date().timeIntervalSince1970

@@ -18,6 +18,8 @@ with tempfile.TemporaryDirectory() as home:
   (root/'temp').write_text('15')
   (root/'temp').replace(root/'interval')
   assert receive()=={'configure':True}
+  (root/'web-display.json').write_text('{"visible":[]}')
+  assert receive()=={'configure':True}
   with (root/'desktop.lock').open('a') as lock:
    fcntl.flock(lock,fcntl.LOCK_EX)
    (root/'started').touch()

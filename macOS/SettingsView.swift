@@ -82,7 +82,7 @@ struct SettingsView: View {
           Text("短周期 / 每周").tag(MenuPeriod.both)
         }.labelsHidden().pickerStyle(.segmented)
       }
-      Text("勾选后立即生效。桌面至少保留一项，隐藏卡片不影响账号同步。")
+      Text("Gemini 账号在桌面和菜单栏都隐藏时，定时和全局刷新会跳过它。")
         .font(.callout).foregroundStyle(.secondary)
     }
   }
@@ -164,7 +164,7 @@ struct SettingsView: View {
         }.background(.background, in: RoundedRectangle(cornerRadius: 10))
       }.scrollBounceBehavior(.basedOnSize)
       if model.bound {
-        Text("关闭同步会停止查询并隐藏该账号。只想隐藏卡片，请在「显示内容」中调整。")
+        Text("隐藏的账号可单独点「刷新」。关闭同步会停用并隐藏该账号。")
           .foregroundStyle(.secondary).font(.callout)
         HStack {
           Button("查看网页用量") { delegate.openGemini() }

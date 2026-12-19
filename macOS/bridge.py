@@ -152,8 +152,24 @@ def handle(msg):
         except (OSError,ValueError): interval=10
         result=dict(slots=[x['slot'] for x in rows],interval=interval if interval in (0,3,5,10,15,30) else 10)
         if msg.get('bindings'):
-            if not desktop_running():
+            try:
+                display=json.loads((BASE/'web-display.json').read_text())
+                visible=display['visible']
+                if not isinstance(visible,list): raise ValueError()
+                target=display.get('manual')
+            except (OSError,ValueError,KeyError,TypeError):
+                visible,target=[],None
+            shown=[r for r in rows if r['account'] in visible]
+            # Keep the native watch connected even when every card is hidden.
+            # The extension checks interval before any automatic tab creation.
+            if not desktop_running() or not shown:
                 result['interval']=0
+            if target and target not in visible:
+                result['interval']=0
+                rows=[r for r in rows if r['account']==target] or rows
+            elif shown:
+                rows=shown
+            result['slots']=[r['slot'] for r in rows]
             result['bindings']=[dict(slot=r['slot'],account=r['account']) for r in rows]
         return result
     if msg.get('op')=='relocate':
@@ -218,7 +234,7 @@ def watch():
         try: return path.stat().st_mtime_ns
         except FileNotFoundError: return 0
     def config_stamp():
-        return (stamp(BASE/CONFIG),stamp(prefs),desktop_running())
+        return (stamp(BASE/CONFIG),stamp(prefs),stamp(BASE/'web-display.json'),desktop_running())
     def connection_changed():
         if BASE.exists():
             with contextlib.suppress(OSError):
