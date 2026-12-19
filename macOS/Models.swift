@@ -404,8 +404,15 @@ final class Model: ObservableObject {
   @Published var top = false
   var updated: (() -> Void)?
   var timer: Timer?
+  // Keep the lock until process exit, including abnormal termination.
+  private var desktopLock: FileHandle?
   func start() {
     watchDirectory()
+    if desktopLock == nil {
+      let path = GeminiPanel.dir.appendingPathComponent("desktop.lock").path
+      let fd = open(path, O_CREAT | O_RDWR | O_EXLOCK | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW, 0o600)
+      if fd >= 0 { desktopLock = FileHandle(fileDescriptor: fd, closeOnDealloc: true) }
+    }
     reloadWeb()
     refresh()
     timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in

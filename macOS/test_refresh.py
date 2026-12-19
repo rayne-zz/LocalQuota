@@ -1,4 +1,4 @@
-import tempfile,os,subprocess,json,struct,select,uuid
+import fcntl,tempfile,os,subprocess,json,struct,select,uuid
 from pathlib import Path
 with tempfile.TemporaryDirectory() as home:
  env=dict(os.environ,HOME=home)
@@ -17,6 +17,12 @@ with tempfile.TemporaryDirectory() as home:
   assert receive()=={'ready':True}
   (root/'temp').write_text('15')
   (root/'temp').replace(root/'interval')
+  assert receive()=={'configure':True}
+  with (root/'desktop.lock').open('a') as lock:
+   fcntl.flock(lock,fcntl.LOCK_EX)
+   (root/'started').touch()
+   assert receive()=={'configure':True}
+  (root/'stopped').touch()
   assert receive()=={'configure':True}
   for _ in range(2):
    request=str(uuid.uuid4())

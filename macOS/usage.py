@@ -133,7 +133,7 @@ def query_codex():
                     return event.get('result')
         return None
     try:
-        send('initialize',{'clientInfo':{'name':'localquota','version':'1.6.3'}},1)
+        send('initialize',{'clientInfo':{'name':'localquota','version':'1.6.5'}},1)
         if receive(1) is None: return None
         send('initialized',{})
         send('account/rateLimits/read',{},2)

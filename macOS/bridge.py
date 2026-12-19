@@ -124,6 +124,18 @@ def actual_slot(path):
     m=re.fullmatch(r'/u/(\d{1,2})/usage/?',path)
     return int(m[1]) if m else None
 
+def desktop_running():
+    # Only a live desktop process holds the exclusive lock. A stale file is harmless.
+    try:
+        with (BASE/'desktop.lock').open('rb') as lock:
+            try:
+                fcntl.flock(lock,fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+    except OSError:
+        pass
+    return False
+
 def handle(msg):
     all_rows=accounts()
     rows=[x for x in all_rows if x['enabled']]
@@ -140,6 +152,8 @@ def handle(msg):
         except (OSError,ValueError): interval=10
         result=dict(slots=[x['slot'] for x in rows],interval=interval if interval in (0,3,5,10,15,30) else 10)
         if msg.get('bindings'):
+            if not desktop_running():
+                result['interval']=0
             result['bindings']=[dict(slot=r['slot'],account=r['account']) for r in rows]
         return result
     if msg.get('op')=='relocate':
@@ -204,7 +218,7 @@ def watch():
         try: return path.stat().st_mtime_ns
         except FileNotFoundError: return 0
     def config_stamp():
-        return (stamp(BASE/CONFIG),stamp(prefs))
+        return (stamp(BASE/CONFIG),stamp(prefs),desktop_running())
     def connection_changed():
         if BASE.exists():
             with contextlib.suppress(OSError):

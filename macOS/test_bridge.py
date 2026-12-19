@@ -15,6 +15,24 @@ class Tests(unittest.TestCase):
         return dict(op='save',slot=i,account=self.keys[i],
             short=dict(used=12+i,reset=(now+dt.timedelta(hours=2)).strftime('%H:%M')),
             week=dict(used=35+i,reset=(now+dt.timedelta(days=2)).strftime('%m月%d日%H:%M')))
+    def test_schedule_follows_desktop_lifetime(self):
+        import fcntl
+        def config():
+            return b.handle(dict(op='config',bindings=True))
+        prefs=b.BASE/'interval'
+        prefs.write_text('3')
+        self.assertEqual(config()['interval'],0)
+        for _ in range(2):
+            with (b.BASE/'desktop.lock').open('a') as lock:
+                fcntl.flock(lock,fcntl.LOCK_EX)
+                self.assertEqual(config()['interval'],3)
+                prefs.write_text('0')
+                self.assertEqual(config()['interval'],0)
+                prefs.write_text('3')
+            self.assertEqual(config()['interval'],0)
+            self.assertEqual(len(config()['bindings']),2)
+            self.assertEqual(prefs.read_text(),'3')
+
     def test_ids(self):
         m=json.loads(Path('extension/manifest.json').read_text())
         key=hashlib.sha256(base64.b64decode(m['key'])).hexdigest()[:32]

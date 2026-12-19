@@ -149,6 +149,8 @@ struct SettingsView: View {
           }
         }.labelsHidden().pickerStyle(.segmented)
       }
+      Text("定时同步会短暂打开 Gemini 用量标签页。退出 LocalQuota 后暂停，重新启动后恢复。")
+        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
           if model.accounts.isEmpty {

@@ -154,6 +154,11 @@ const direct=slot=>'https://gemini.google.com/u/'+slot+'/usage';
 
   conf={bindings:bindings.slice(0,1),interval:0};
   messages.length=0;
+  const prior=created;
+  await chrome.alarms.onAlarm.fire({name:'quota'});
+  await chrome.runtime.onStartup.fire();
+  assert.equal(created,prior);
+  assert.equal(alarms.quota,undefined);
   const trial=chrome.action.onClicked.fire();
   await until(()=>usage().length===1);
   const old=usage()[0].id;
